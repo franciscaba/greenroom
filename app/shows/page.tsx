@@ -7,6 +7,11 @@ import {
 } from "@/lib/format";
 import { ShowsList } from "./shows-list";
 import type { ShowRow } from "./shows-list";
+import {
+  computeTermsStatus,
+  parseSettlementTerms,
+  shouldShowDealNotApproved,
+} from "@/lib/settlementTerms";
 
 export default async function ShowsPage() {
   const rows = await getAllShows();
@@ -21,40 +26,49 @@ export default async function ShowsPage() {
     (sum, r) => sum + (r.settlement?.totalToArtist ?? 0),
     0,
   );
+  const dealApprovalRequiredCount = reversed.filter(({ deal }) =>
+    shouldShowDealNotApproved(
+      computeTermsStatus(deal, parseSettlementTerms(deal)),
+    ),
+  ).length;
 
-  const serialized: ShowRow[] = reversed.map(({ show, artist, deal, settlement }) => ({
-    show: {
-      id: show.id,
-      status: show.status as
-        | "booked"
-        | "advanced"
-        | "day_of"
-        | "settled"
-        | "closed",
+  const serialized: ShowRow[] = reversed.map(
+    ({ show, artist, deal, settlement }) => {
+      const termsStatus = computeTermsStatus(deal, parseSettlementTerms(deal));
+      const lifecycleStatus = shouldShowDealNotApproved(termsStatus)
+        ? "deal_not_approved"
+        : show.status;
+
+      return {
+        show: {
+          id: show.id,
+          status: lifecycleStatus,
+        },
+        artist: artist ? { name: artist.name } : null,
+        deal: deal
+          ? {
+              dealType: deal.dealType,
+              guaranteeFormatted:
+                deal.guaranteeAmount != null
+                  ? formatMoneyCompact(deal.guaranteeAmount)
+                  : null,
+            }
+          : null,
+        settlement: settlement
+          ? {
+              totalFormatted:
+                settlement.totalToArtist != null
+                  ? formatMoneyCompact(settlement.totalToArtist)
+                  : null,
+              status: settlement.status,
+            }
+          : null,
+        dateFormatted: formatShowDate(show.date),
+        dateRelative: relativeShowDate(show.date),
+        month: formatShowMonth(show.date),
+      };
     },
-    artist: artist ? { name: artist.name } : null,
-    deal: deal
-      ? {
-          dealType: deal.dealType,
-          guaranteeFormatted:
-            deal.guaranteeAmount != null
-              ? formatMoneyCompact(deal.guaranteeAmount)
-              : null,
-        }
-      : null,
-    settlement: settlement
-      ? {
-          totalFormatted:
-            settlement.totalToArtist != null
-              ? formatMoneyCompact(settlement.totalToArtist)
-              : null,
-          status: settlement.status,
-        }
-      : null,
-    dateFormatted: formatShowDate(show.date),
-    dateRelative: relativeShowDate(show.date),
-    month: formatShowMonth(show.date),
-  }));
+  );
 
   return (
     <div className="px-12 py-10 max-w-7xl">
@@ -71,6 +85,14 @@ export default async function ShowsPage() {
         <p className="text-[14px] text-ink-500 mt-3 max-w-lg leading-relaxed">
           Mariana&apos;s home view. {reversed.length} shows over 24 months.{" "}
           {settledCount} settled
+          {dealApprovalRequiredCount > 0 && (
+            <>
+              ,{" "}
+              <span className="text-rose-700">
+                {dealApprovalRequiredCount} deal need approval
+              </span>
+            </>
+          )}
           {disputedCount > 0 && (
             <>, <span className="text-rose-700">{disputedCount} disputed</span></>
           )}
@@ -78,9 +100,14 @@ export default async function ShowsPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-3 gap-px bg-ink-200/40 rounded-xl overflow-hidden mb-14">
+      <div className="grid grid-cols-4 gap-px bg-ink-200/40 rounded-xl overflow-hidden mb-14">
         <StatCard label="Shows" value={String(reversed.length)} />
         <StatCard label="Settled" value={String(settledCount)} accent />
+        <StatCard
+          label="Deal need approval"
+          value={String(dealApprovalRequiredCount)}
+          danger
+        />
         <StatCard
           label="Paid to artists"
           value={formatMoneyCompact(totalToArtists)}
@@ -98,17 +125,19 @@ function StatCard({
   value,
   mono = false,
   accent = false,
+  danger = false,
 }: {
   label: string;
   value: string;
   mono?: boolean;
   accent?: boolean;
+  danger?: boolean;
 }) {
   return (
     <div className="bg-white px-6 py-5">
       <div
         className={`text-[32px] font-medium leading-none ${
-          accent ? "text-brand-700" : "text-ink-900"
+          danger ? "text-rose-700" : accent ? "text-brand-700" : "text-ink-900"
         } ${mono ? "font-mono tabular !font-semibold" : "font-display"}`}
         style={!mono ? { letterSpacing: "-0.02em" } : undefined}
       >

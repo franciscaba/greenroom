@@ -3,9 +3,12 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Search, Calendar } from "lucide-react";
-import { DealTypeBadge, PlainBadge } from "@/components/ui/badge";
-
-type Status = "booked" | "advanced" | "day_of" | "settled" | "closed";
+import {
+  DealTypeBadge,
+  PlainBadge,
+  StatusBadge,
+  type Status,
+} from "@/components/ui/badge";
 
 export type ShowRow = {
   show: { id: string; status: Status };
@@ -165,6 +168,9 @@ function ShowListRow({ row }: { row: ShowRow }) {
             {artist?.name ?? "—"}
           </div>
           <div className="flex items-center gap-2 mt-0.5">
+            {show.status === "deal_not_approved" && (
+              <StatusBadge status={show.status} showDot={false} />
+            )}
             {deal && <DealTypeBadge type={deal.dealType} />}
             {deal?.guaranteeFormatted && (
               <span className="font-mono tabular text-[11px] text-ink-500">

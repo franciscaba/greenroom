@@ -1,6 +1,12 @@
 import { cn } from "@/lib/utils";
 
-type Status = "booked" | "advanced" | "day_of" | "settled" | "closed";
+export type Status =
+  | "booked"
+  | "advanced"
+  | "day_of"
+  | "settled"
+  | "closed"
+  | "deal_not_approved";
 
 const statusStyles: Record<
   Status,
@@ -36,6 +42,12 @@ const statusStyles: Record<
     ring: "ring-ink-200/80",
     dot: "bg-ink-400",
   },
+  deal_not_approved: {
+    bg: "bg-rose-50",
+    fg: "text-rose-800",
+    ring: "ring-rose-200/80",
+    dot: "bg-rose-700",
+  },
 };
 
 const statusLabels: Record<Status, string> = {
@@ -44,6 +56,7 @@ const statusLabels: Record<Status, string> = {
   day_of: "Day of",
   settled: "Settled",
   closed: "Closed",
+  deal_not_approved: "Deal not approved",
 };
 
 export function StatusBadge({

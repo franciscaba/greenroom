@@ -65,7 +65,8 @@ export async function getShowById(id: string) {
   if (rows.length === 0) return null;
   const row = rows[0];
 
-  const [showTicketSales, showExpenses, showComps] = await Promise.all([
+  const [showTicketSales, showExpenses, showComps] =
+    await Promise.all([
     db
       .select()
       .from(ticketSales)

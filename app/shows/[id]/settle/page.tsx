@@ -22,7 +22,13 @@ import {
   Field,
 } from "@/components/ui/card";
 import { StatusBadge, DealTypeBadge, PlainBadge } from "@/components/ui/badge";
+import { TermsApprovalPanel } from "@/components/deal-risk/terms-approval-panel";
 import { calculateSettlement } from "@/lib/dealMath";
+import {
+  computeTermsStatus,
+  parseSettlementTerms,
+  shouldShowDealNotApproved,
+} from "@/lib/settlementTerms";
 import {
   formatMoney,
   formatShowDateFull,
@@ -48,8 +54,15 @@ export default async function SettlePage({
   const data = await getShowById(id);
   if (!data) notFound();
 
-  const { show, artist, deal, ticketSales, expenses, settlement, recoups } =
-    data;
+  const {
+    show,
+    artist,
+    deal,
+    ticketSales,
+    expenses,
+    settlement,
+    recoups,
+  } = data;
 
   if (!deal) {
     return (
@@ -77,6 +90,11 @@ export default async function SettlePage({
   const disputedRecoups = recoups.filter((r) => r.status === "disputed");
   const isDisputed = settlement?.status === "disputed" || settlement?.status === "revised" || !!settlement?.disputedAt;
   const disputedRecoupValue = disputedRecoups.reduce((s, r) => s + r.amount, 0);
+  const settlementTerms = parseSettlementTerms(deal);
+  const termsStatus = computeTermsStatus(deal, settlementTerms);
+  const lifecycleStatus = shouldShowDealNotApproved(termsStatus)
+    ? "deal_not_approved"
+    : show.status;
 
   return (
     <div className={`px-12 py-10 max-w-7xl ${isDisputed ? "bg-gradient-to-b from-rose-50/30 via-canvas to-canvas" : ""}`}>
@@ -84,7 +102,7 @@ export default async function SettlePage({
 
       <div className="mb-20">
         <div className="flex items-center gap-1.5 mb-4">
-          <StatusBadge status={show.status} />
+          <StatusBadge status={lifecycleStatus} />
           <DealTypeBadge type={deal.dealType} />
           {settlement?.status === "disputed" && (
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px] font-medium ring-1 ring-inset bg-rose-50 text-rose-800 ring-rose-200/80">
@@ -127,6 +145,8 @@ export default async function SettlePage({
       )}
 
       <div className="space-y-6 mt-6">
+        <TermsApprovalPanel showId={show.id} summary={termsStatus} compact />
+
         {!calc.supported ? (
           <UnsupportedDeal
             dealType={calc.dealType}
@@ -407,7 +427,7 @@ function UnsupportedDeal({
             <CardTitle>What the system has</CardTitle>
             <CardDescription>
               The inputs Mariana would pull together to settle this show.
-              They&apos;re here — but disconnected from the deal terms.
+              They&apos;re here — but disconnected from the deal inputs.
             </CardDescription>
           </div>
         </CardHeader>

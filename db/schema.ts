@@ -124,6 +124,7 @@ export const deals = sqliteTable("deals", {
 
   bonusesJson: text("bonuses_json"),
   dealNotesFreetext: text("deal_notes_freetext"),
+  settlementTermsJson: text("settlement_terms_json"),
 
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
 });

@@ -1356,6 +1356,14 @@ async function main() {
     ] as Bonus[]),
     dealNotesFreetext:
       "$5,000 vs 80% of net after expenses, whichever greater. Expenses capped $2,500. Hospitality cap $500. +$1,000 bonus over $25k gross. Marketing recoup of $900 against gross. (Note added 3/19/25: this deal email was ambiguous — recoup interpretation disputed by WME, resolved with $720 concession.)",
+    settlementTermsJson: JSON.stringify({
+      marketingRecoupTreatment: "inside_expense_cap",
+      hospitalityOverageTreatment: "venue_absorbs",
+      productionOverageTreatment: "agent_preapproval_required",
+      priorAdvanceTreatment: "none",
+      approvalStatus: "approved",
+      approvedAt: "2025-03-20T16:30:00.000Z",
+    }),
     createdAt: coastalShowDate,
   });
   ticketSalesToInsert.push({
@@ -1469,6 +1477,7 @@ async function main() {
   console.log(`   ${settlementsToInsert.length} settlements (${Object.entries(stageCounts).map(([k, v]) => `${k}:${v}`).join(", ")})`);
   console.log(`   ${recoupCount} settlements have recoup line items`);
   console.log(`   ${bonusCount} deals have structured bonuses`);
+  console.log(`   Coastal Spell deal terms approval seeded`);
   console.log(`   1 named dispute (Coastal Spell, March 2025) injected for narrative continuity`);
 }
 
