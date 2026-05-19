@@ -25,23 +25,22 @@ The show detail page stays read-only and scannable:
 The review page is where Mariana edits:
 
 - core fields
-- caps
+- caps & overage treatment
 - deductions / recoups
-- overages
 - conditionals
 - other free text
 
 ### Optional objects use add/edit modals
 
-Caps, deductions/recoups, overages, and conditionals are added through section-specific modals. A card is only created when the minimum identifying fields are present.
+Caps & Overage, deductions/recoups, and conditionals are added through section-specific modals. A card is only created when the minimum identifying fields are present.
 
 This avoids half-created rows cluttering the page while still supporting multiple negotiated objects per section.
 
-Each section also blocks duplicate card types. For example, Mariana cannot create two hospitality caps, two marketing recoups, two hospitality overage rules, or two sellout bonus conditionals in the same deal.
+Each section also blocks duplicate card types. For example, Mariana cannot create two hospitality caps, two marketing recoups, or two sellout bonus conditionals in the same deal.
 
-Treatment, trigger, and payout details are optional for the prototype. They can enrich the approval summary, but they do not create missing-input alerts because Mariana may only need to record that the object exists at this stage.
+Treatment, trigger, and payout details are optional for the prototype. They can enrich the approval summary, but they do not block saving because Mariana may need to record that the object exists before every interpretation is settled.
 
-Before sending the approval email, the preview warns Mariana about standard categories with no saved input. This catches possible omissions without forcing every category to be modeled as a mandatory field.
+Before sending the approval email, the preview warns Mariana about standard categories with no saved input and saved cards that still have missing interpretation fields. This catches possible omissions without forcing every category to be modeled as mandatory.
 
 The Deal Inputs page also shows Missing input warning badges on optional sections with no saved input, so omissions are visible before Mariana reaches the email step.
 
@@ -72,11 +71,23 @@ Flexible sections live in `settlement_terms_json`:
 - `approvedAt`
 - `caps`
 - `deductions`
-- `overages`
 - `conditionals`
 - `otherTerms`
 
+Final MVP schema:
+
+| Section | Fields |
+|---|---|
+| Core | `deal_type`, `guarantee_amount`, `percentage`, `percentage_basis` |
+| Caps & Overage | `cap_category`, `cap_amount`, `overage_treatment`, `shared_percentage` |
+| Deductions / Recoups | `deduction_type`, `amount`, `cap_treatment`, `deduction_basis` |
+| Conditional Terms | `condition_type`, `trigger_metric`, `trigger_value`, `payout_effect_type`, `payout_effect_value`, `stacks` |
+| Other | `notes` |
+| Deal Status | `requires_approval`, `approved` as product states, backed by approval snapshot values `not_sent`, `sent`, `approved` |
+
 Existing `expense_cap` and `hospitality_cap` are seeded into cap cards for compatibility. No normalized tables are added for the prototype.
+
+Caps and overage are intentionally merged. The cap amount and the rule for what happens above that cap are one settlement object, so splitting them made it easier for Mariana to approve a cap without defining its payout consequence.
 
 Existing `bonuses_json` is seeded into Conditional cards because bonuses, walkouts, thresholds, and ratchets are all conditional payout effects in the new model.
 
@@ -94,4 +105,4 @@ Existing `deal_notes_freetext` is seeded into Other and saved back from the Othe
 
 ## Final MVP Summary
 
-Mariana reviews structured Deal Inputs, adds payout-impacting objects through modals, sends the canonical summary to the agent, and locks the approved version. Missing inputs block sending; approved inputs require unlock before editing.
+Mariana reviews structured Deal Inputs, adds payout-impacting objects through modals, sends the canonical summary to the agent, and locks the approved version. Missing core inputs block approval readiness. Missing optional interpretation fields create warnings before send, but do not block the email because the agent may be the person who clarifies them. Approved inputs require unlock before editing.

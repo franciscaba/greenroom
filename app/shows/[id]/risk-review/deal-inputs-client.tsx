@@ -27,19 +27,17 @@ import {
   formatCap,
   formatConditional,
   formatDeduction,
-  formatOverage,
   getApprovalStatusLabel,
+  type CapOverageTreatment,
   type CapCategory,
   type CapTerm,
   type ConditionalTerm,
   type ConditionalTrigger,
   type ConditionalType,
+  type DeductionBasis,
+  type DeductionCapTreatment,
   type DeductionTerm,
-  type DeductionTreatment,
   type DeductionType,
-  type OverageCategory,
-  type OverageTerm,
-  type OverageTreatmentV2,
   type PayoutEffectType,
   type SettlementTerms,
   type TermsStatusSummary,
@@ -69,7 +67,6 @@ type ArtistSnapshot = {
 type ModalState =
   | { kind: "cap"; index: number | null; value: CapTerm }
   | { kind: "deduction"; index: number | null; value: DeductionTerm }
-  | { kind: "overage"; index: number | null; value: OverageTerm }
   | { kind: "conditional"; index: number | null; value: ConditionalTerm }
   | { kind: "email" }
   | { kind: "unlock" }
@@ -80,13 +77,26 @@ const CAP_OPTIONS: { value: CapCategory; label: string }[] = [
   { value: "hospitality", label: "Hospitality" },
   { value: "marketing", label: "Marketing" },
   { value: "production", label: "Production" },
+  { value: "backline", label: "Backline" },
   { value: "other", label: "Other" },
 ];
 const CAP_WARNING_OPTIONS = CAP_OPTIONS.filter((option) => option.value !== "other");
 
+const CAP_OVERAGE_TREATMENT_OPTIONS: {
+  value: CapOverageTreatment;
+  label: string;
+}[] = [
+  { value: "venue_absorbs", label: "Venue absorbs" },
+  { value: "artist_pays", label: "Artist pays" },
+  { value: "shared", label: "Shared" },
+  { value: "requires_approval", label: "Requires approval" },
+];
+
 const DEDUCTION_TYPE_OPTIONS: { value: DeductionType; label: string }[] = [
   { value: "marketing_recoup", label: "Marketing recoup" },
-  { value: "production_recoup", label: "Production recoup" },
+  { value: "production_overage", label: "Production overage" },
+  { value: "hospitality_overage", label: "Hospitality overage" },
+  { value: "backline_overage", label: "Backline overage" },
   { value: "prior_advance", label: "Prior advance" },
   { value: "other", label: "Other" },
 ];
@@ -94,40 +104,29 @@ const DEDUCTION_WARNING_OPTIONS = DEDUCTION_TYPE_OPTIONS.filter(
   (option) => option.value !== "other",
 );
 
-const DEDUCTION_TREATMENT_OPTIONS: {
-  value: DeductionTreatment;
+const DEDUCTION_CAP_TREATMENT_OPTIONS: {
+  value: DeductionCapTreatment;
   label: string;
 }[] = [
   { value: "inside_cap", label: "Inside cap" },
   { value: "outside_cap", label: "Outside cap" },
-  { value: "deducted_from_gross", label: "Deducted from gross" },
-  { value: "deducted_from_net", label: "Deducted from net" },
-  { value: "deducted_from_artist_share", label: "Deducted from artist share" },
-  { value: "other", label: "Other" },
+  { value: "not_applicable", label: "Not applicable" },
 ];
 
-const OVERAGE_CATEGORY_OPTIONS: { value: OverageCategory; label: string }[] = [
-  { value: "hospitality", label: "Hospitality" },
-  { value: "production", label: "Production" },
-  { value: "marketing", label: "Marketing" },
-  { value: "other", label: "Other" },
-];
-const OVERAGE_WARNING_OPTIONS = OVERAGE_CATEGORY_OPTIONS.filter(
-  (option) => option.value !== "other",
-);
-
-const OVERAGE_TREATMENT_OPTIONS: {
-  value: OverageTreatmentV2;
+const DEDUCTION_BASIS_OPTIONS: {
+  value: DeductionBasis;
   label: string;
 }[] = [
-  { value: "venue_absorbs", label: "Venue absorbs" },
-  { value: "artist_pays", label: "Artist pays" },
-  { value: "shared_percentage", label: "Shared percentage" },
+  { value: "gross", label: "Gross" },
+  { value: "net", label: "Net" },
+  { value: "artist_share", label: "Artist share" },
+  { value: "venue_share", label: "Venue share" },
 ];
 
 const CONDITIONAL_TYPE_OPTIONS: { value: ConditionalType; label: string }[] = [
   { value: "sellout_bonus", label: "Sellout bonus" },
   { value: "gross_threshold_bonus", label: "Gross threshold bonus" },
+  { value: "net_threshold_bonus", label: "Net threshold bonus" },
   { value: "walkout", label: "Walkout" },
   { value: "ratchet", label: "Ratchet" },
   { value: "other", label: "Other" },
@@ -138,17 +137,26 @@ const CONDITIONAL_WARNING_OPTIONS = CONDITIONAL_TYPE_OPTIONS.filter(
 
 const TRIGGER_OPTIONS: { value: ConditionalTrigger; label: string }[] = [
   { value: "sellout", label: "Sellout" },
-  { value: "gross_threshold", label: "Gross threshold" },
-  { value: "net_threshold", label: "Net threshold" },
+  { value: "gross", label: "Gross" },
+  { value: "net", label: "Net" },
   { value: "capacity_percent", label: "Capacity %" },
   { value: "breakeven", label: "Breakeven" },
+  { value: "attendance", label: "Attendance" },
+  { value: "other", label: "Other" },
 ];
 
 const PAYOUT_EFFECT_OPTIONS: { value: PayoutEffectType; label: string }[] = [
   { value: "flat_bonus", label: "Flat bonus" },
-  { value: "percentage_bonus", label: "Percentage bonus" },
-  { value: "percentage_change", label: "Percentage change" },
-  { value: "artist_share", label: "Artist share" },
+  { value: "percentage_changes_to", label: "Percentage changes to" },
+  {
+    value: "artist_gets_percent_above_threshold",
+    label: "Artist gets % above threshold",
+  },
+  {
+    value: "artist_gets_all_above_threshold",
+    label: "Artist gets all above threshold",
+  },
+  { value: "other", label: "Other" },
 ];
 
 export function DealInputsClient({
@@ -168,7 +176,6 @@ export function DealInputsClient({
 }) {
   const [caps, setCaps] = useState(terms.caps);
   const [deductions, setDeductions] = useState(terms.deductions);
-  const [overages, setOverages] = useState(terms.overages);
   const [conditionals, setConditionals] = useState(terms.conditionals);
   const [otherTerms, setOtherTerms] = useState(terms.otherTerms ?? "");
   const [modal, setModal] = useState<ModalState>(null);
@@ -178,11 +185,10 @@ export function DealInputsClient({
       ...terms,
       caps,
       deductions,
-      overages,
       conditionals,
       otherTerms: otherTerms || null,
     }),
-    [caps, conditionals, deductions, otherTerms, overages, terms],
+    [caps, conditionals, deductions, otherTerms, terms],
   );
   const localSummary = computeTermsStatus(deal, localTerms);
   const locked = terms.approvalStatus === "approved";
@@ -200,7 +206,7 @@ export function DealInputsClient({
               <CardTitle>Deal inputs</CardTitle>
               <CardDescription>
                 Edit the core economics and add negotiated caps, recoups,
-                overages, and conditional payout rules.
+                overage treatment, and conditional payout rules.
               </CardDescription>
             </div>
             <PlainBadge variant={statusVariant(localSummary)}>
@@ -216,11 +222,6 @@ export function DealInputsClient({
                 type="hidden"
                 name="deductionsJson"
                 value={JSON.stringify(deductions)}
-              />
-              <input
-                type="hidden"
-                name="overagesJson"
-                value={JSON.stringify(overages)}
               />
               <input
                 type="hidden"
@@ -284,8 +285,8 @@ export function DealInputsClient({
               </Section>
 
               <TermSection
-                title="Caps"
-                description="Defines negotiated caps that limit approved deductions or overages."
+                title="Caps & Overage"
+                description="Defines negotiated caps and what happens if costs exceed them."
                 locked={locked}
                 empty={caps.length === 0}
                 onAdd={() =>
@@ -334,35 +335,6 @@ export function DealInputsClient({
                   onDelete={(index) =>
                     setDeductions(
                       deductions.filter((_, itemIndex) => itemIndex !== index),
-                    )
-                  }
-                />
-              </TermSection>
-
-              <TermSection
-                title="Overages"
-                description="Defines who absorbs costs above a cap or approval threshold."
-                locked={locked}
-                empty={overages.length === 0}
-                onAdd={() =>
-                  setModal({
-                    kind: "overage",
-                    index: null,
-                    value: emptyOverage(),
-                  })
-                }
-              >
-                <TermCards
-                  items={overages}
-                  empty="No overage rules added."
-                  formatter={formatOverage}
-                  locked={locked}
-                  onEdit={(item, index) =>
-                    setModal({ kind: "overage", index, value: item })
-                  }
-                  onDelete={(index) =>
-                    setOverages(
-                      overages.filter((_, itemIndex) => itemIndex !== index),
                     )
                   }
                 />
@@ -467,17 +439,6 @@ export function DealInputsClient({
           onClose={() => setModal(null)}
           onSave={(value) => {
             setDeductions(upsert(deductions, modal.index, value));
-            setModal(null);
-          }}
-        />
-      )}
-      {modal?.kind === "overage" && (
-        <OverageModal
-          state={modal}
-          existing={overages}
-          onClose={() => setModal(null)}
-          onSave={(value) => {
-            setOverages(upsert(overages, modal.index, value));
             setModal(null);
           }}
         />
@@ -800,7 +761,7 @@ function CapModal({
   return (
     <Modal
       title={state.index == null ? "Add cap" : "Edit cap"}
-      description="Defines negotiated caps that limit approved deductions or overages."
+      description="Defines a negotiated cap and the overage treatment if costs exceed it."
       valid={valid}
       invalidMessage={
         duplicate
@@ -830,6 +791,29 @@ function CapModal({
         value={value.amount}
         onChange={(amount) => setValue({ ...value, amount })}
       />
+      <SelectField
+        label="Overage treatment"
+        value={value.overageTreatment ?? ""}
+        options={CAP_OVERAGE_TREATMENT_OPTIONS}
+        onChange={(overageTreatment) =>
+          setValue({
+            ...value,
+            overageTreatment: overageTreatment as CapOverageTreatment,
+            sharedPercentage:
+              overageTreatment === "shared" ? value.sharedPercentage : null,
+          })
+        }
+      />
+      {value.overageTreatment === "shared" && (
+        <AmountInput
+          label="Shared percentage"
+          suffix="%"
+          value={value.sharedPercentage}
+          onChange={(sharedPercentage) =>
+            setValue({ ...value, sharedPercentage })
+          }
+        />
+      )}
     </Modal>
   );
 }
@@ -881,96 +865,27 @@ function DeductionModal({
         onChange={(amount) => setValue({ ...value, amount })}
       />
       <SelectField
-        label="Treatment"
-        value={value.treatment ?? ""}
-        options={DEDUCTION_TREATMENT_OPTIONS}
-        onChange={(treatment) =>
-          setValue({ ...value, treatment: treatment as DeductionTreatment })
-        }
-      />
-      {value.treatment === "other" && (
-        <TextInput
-          label="Other treatment"
-          value={value.treatmentOther ?? ""}
-          onChange={(treatmentOther) =>
-            setValue({ ...value, treatmentOther })
-          }
-        />
-      )}
-    </Modal>
-  );
-}
-
-function OverageModal({
-  state,
-  existing,
-  onClose,
-  onSave,
-}: {
-  state: Extract<ModalState, { kind: "overage" }>;
-  existing: OverageTerm[];
-  onClose: () => void;
-  onSave: (value: OverageTerm) => void;
-}) {
-  const [value, setValue] = useState(state.value);
-  const duplicate = hasDuplicate(existing, state.index, value.category);
-  const valid =
-    !!value.category &&
-    (value.treatment !== "shared_percentage" ||
-      value.sharedPercentage != null) &&
-    !duplicate;
-
-  return (
-    <Modal
-      title={state.index == null ? "Add overage" : "Edit overage"}
-      description="Defines who absorbs costs above a cap or approval threshold."
-      valid={valid}
-      invalidMessage={
-        duplicate
-          ? "An overage with this category already exists."
-          : "Fill the minimum fields before saving this card."
-      }
-      onClose={onClose}
-      onSave={() => onSave(value)}
-    >
-      <SelectField
-        label="Category"
-        value={value.category ?? ""}
-        options={OVERAGE_CATEGORY_OPTIONS}
-        onChange={(category) =>
-          setValue({ ...value, category: category as OverageCategory })
-        }
-      />
-      {value.category === "other" && (
-        <TextInput
-          label="Other category"
-          value={value.categoryOther ?? ""}
-          onChange={(categoryOther) => setValue({ ...value, categoryOther })}
-        />
-      )}
-      <SelectField
-        label="Treatment"
-        value={value.treatment ?? ""}
-        options={OVERAGE_TREATMENT_OPTIONS}
-        onChange={(treatment) =>
+        label="Cap treatment"
+        value={value.capTreatment ?? ""}
+        options={DEDUCTION_CAP_TREATMENT_OPTIONS}
+        onChange={(capTreatment) =>
           setValue({
             ...value,
-            treatment: treatment as OverageTreatmentV2,
-            sharedPercentage:
-              treatment === "shared_percentage" ? value.sharedPercentage : null,
+            capTreatment: capTreatment as DeductionCapTreatment,
           })
         }
       />
-      {value.treatment === "shared_percentage" && (
-        <AmountInput
-          label="Shared percentage"
-          suffix="%"
-          value={value.sharedPercentage}
-          onChange={(sharedPercentage) =>
-            setValue({ ...value, sharedPercentage })
-          }
-        />
-      )}
+      <SelectField
+        label="Deduction basis"
+        value={value.deductionBasis ?? ""}
+        options={DEDUCTION_BASIS_OPTIONS}
+        onChange={(deductionBasis) =>
+          setValue({
+            ...value,
+            deductionBasis: deductionBasis as DeductionBasis,
+          })
+        }
+      />
     </Modal>
   );
 }
@@ -1327,19 +1242,22 @@ function SnapshotMetric({ label, value }: { label: string; value: string }) {
 }
 
 function emptyCap(): CapTerm {
-  return { id: randomId("cap"), category: null, amount: null };
+  return {
+    id: randomId("cap"),
+    category: null,
+    amount: null,
+    overageTreatment: null,
+    sharedPercentage: null,
+  };
 }
 
 function emptyDeduction(): DeductionTerm {
-  return { id: randomId("deduction"), type: null, amount: null, treatment: null };
-}
-
-function emptyOverage(): OverageTerm {
   return {
-    id: randomId("overage"),
-    category: null,
-    treatment: null,
-    sharedPercentage: null,
+    id: randomId("deduction"),
+    type: null,
+    amount: null,
+    capTreatment: null,
+    deductionBasis: null,
   };
 }
 
@@ -1389,22 +1307,73 @@ function getUniqueValue(item: unknown) {
 function getOmittedCategoryWarnings(terms: SettlementTerms) {
   return [
     {
-      section: "Caps",
+      section: "Caps & Overage",
       missing: missingLabels(CAP_WARNING_OPTIONS, terms.caps, "category"),
     },
+    ...getCapInputWarnings(terms.caps),
     {
       section: "Deductions / recoups",
       missing: missingLabels(DEDUCTION_WARNING_OPTIONS, terms.deductions, "type"),
     },
-    {
-      section: "Overages",
-      missing: missingLabels(OVERAGE_WARNING_OPTIONS, terms.overages, "category"),
-    },
+    ...getDeductionInputWarnings(terms.deductions),
     {
       section: "Conditionals",
       missing: missingLabels(CONDITIONAL_WARNING_OPTIONS, terms.conditionals, "type"),
     },
+    ...getConditionalInputWarnings(terms.conditionals),
   ].filter((warning) => warning.missing.length > 0);
+}
+
+function getCapInputWarnings(caps: CapTerm[]) {
+  const missing = caps
+    .flatMap((cap) => {
+      const label = cap.category === "other" ? cap.categoryOther || "Other" : labelFor(cap.category);
+      if (!label) return [];
+      if (!cap.overageTreatment) return [`${label} overage treatment`];
+      if (cap.overageTreatment === "shared" && cap.sharedPercentage == null) {
+        return [`${label} shared percentage`];
+      }
+      return [];
+    });
+
+  return missing.length > 0
+    ? [{ section: "Incomplete caps & overage", missing }]
+    : [];
+}
+
+function getDeductionInputWarnings(deductions: DeductionTerm[]) {
+  const missing = deductions.flatMap((deduction) => {
+    const label =
+      deduction.type === "other" ? deduction.typeOther || "Other" : labelFor(deduction.type);
+    if (!label) return [];
+    return [
+      !deduction.capTreatment ? `${label} cap treatment` : null,
+      !deduction.deductionBasis ? `${label} deduction basis` : null,
+    ].filter(Boolean) as string[];
+  });
+
+  return missing.length > 0
+    ? [{ section: "Incomplete deductions / recoups", missing }]
+    : [];
+}
+
+function getConditionalInputWarnings(conditionals: ConditionalTerm[]) {
+  const missing = conditionals.flatMap((conditional) => {
+    const label =
+      conditional.type === "other"
+        ? conditional.typeOther || "Other"
+        : labelFor(conditional.type);
+    if (!label) return [];
+    return [
+      !conditional.trigger ? `${label} trigger` : null,
+      !conditional.payoutEffectType ? `${label} payout effect` : null,
+      conditional.payoutEffectValue == null ? `${label} payout value` : null,
+    ].filter(Boolean) as string[];
+  });
+
+  return missing.length > 0
+    ? [{ section: "Incomplete conditionals", missing }]
+    : [];
 }
 
 function missingLabels<T extends { value: string; label: string }>(
@@ -1424,6 +1393,14 @@ function missingLabels<T extends { value: string; label: string }>(
   return options
     .filter((option) => !saved.has(option.value))
     .map((option) => option.label);
+}
+
+function labelFor(value: string | null | undefined) {
+  if (!value) return "";
+  return value
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }
 
 function randomId(prefix: string) {

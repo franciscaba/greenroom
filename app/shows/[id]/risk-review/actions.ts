@@ -8,7 +8,6 @@ import {
   type CapTerm,
   type ConditionalTerm,
   type DeductionTerm,
-  type OverageTerm,
   parseSettlementTerms,
   serializeSettlementTerms,
   type SettlementTerms,
@@ -21,10 +20,6 @@ export async function saveDealInputs(formData: FormData) {
   const percentageBasis = nullable(formData.get("percentageBasis"));
 
   const terms: SettlementTerms = {
-    marketingRecoupTreatment: null,
-    hospitalityOverageTreatment: null,
-    productionOverageTreatment: null,
-    priorAdvanceTreatment: null,
     approvalStatus: "not_sent",
     approvedAt: null,
     caps: parseJsonField<CapTerm[]>(formData.get("capsJson"), []),
@@ -32,7 +27,6 @@ export async function saveDealInputs(formData: FormData) {
       formData.get("deductionsJson"),
       [],
     ),
-    overages: parseJsonField<OverageTerm[]>(formData.get("overagesJson"), []),
     conditionals: parseJsonField<ConditionalTerm[]>(
       formData.get("conditionalsJson"),
       [],

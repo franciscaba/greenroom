@@ -1357,12 +1357,36 @@ async function main() {
     dealNotesFreetext:
       "$5,000 vs 80% of net after expenses, whichever greater. Expenses capped $2,500. Hospitality cap $500. +$1,000 bonus over $25k gross. Marketing recoup of $900 against gross. (Note added 3/19/25: this deal email was ambiguous — recoup interpretation disputed by WME, resolved with $720 concession.)",
     settlementTermsJson: JSON.stringify({
-      marketingRecoupTreatment: "inside_expense_cap",
-      hospitalityOverageTreatment: "venue_absorbs",
-      productionOverageTreatment: "agent_preapproval_required",
-      priorAdvanceTreatment: "none",
       approvalStatus: "approved",
       approvedAt: "2025-03-20T16:30:00.000Z",
+      caps: [
+        {
+          id: "cap_general_expense",
+          category: "general_expense",
+          amount: 2500,
+          overageTreatment: "requires_approval",
+          sharedPercentage: null,
+        },
+        {
+          id: "cap_hospitality",
+          category: "hospitality",
+          amount: 500,
+          overageTreatment: "venue_absorbs",
+          sharedPercentage: null,
+        },
+      ],
+      deductions: [
+        {
+          id: "deduction_marketing_recoup",
+          type: "marketing_recoup",
+          amount: 900,
+          capTreatment: "inside_cap",
+          deductionBasis: "gross",
+        },
+      ],
+      conditionals: [],
+      otherTerms:
+        "$5,000 vs 80% of net after expenses, whichever greater. Expenses capped $2,500. Hospitality cap $500. +$1,000 bonus over $25k gross. Marketing recoup of $900 against gross. (Note added 3/19/25: this deal email was ambiguous — recoup interpretation disputed by WME, resolved with $720 concession.)",
     }),
     createdAt: coastalShowDate,
   });

@@ -2,26 +2,6 @@ import type { Bonus, Deal } from "@/db/schema";
 import { parseBonuses } from "@/lib/dealMath";
 import { formatMoney } from "@/lib/format";
 
-export type MarketingRecoupTreatment =
-  | "none"
-  | "inside_expense_cap"
-  | "outside_expense_cap"
-  | "deduct_before_percentage"
-  | "agent_confirmation_needed";
-
-export type OverageTreatment =
-  | "none"
-  | "venue_absorbs"
-  | "artist_pays"
-  | "agent_preapproval_required"
-  | "agent_confirmation_needed";
-
-export type PriorAdvanceTreatment =
-  | "none"
-  | "deduct_before_percentage"
-  | "deduct_after_percentage"
-  | "agent_confirmation_needed";
-
 export type ApprovalStatus = "not_sent" | "sent" | "approved";
 
 export type CapCategory =
@@ -29,54 +9,65 @@ export type CapCategory =
   | "hospitality"
   | "marketing"
   | "production"
+  | "backline"
   | "other";
+
+export type CapOverageTreatment =
+  | "venue_absorbs"
+  | "artist_pays"
+  | "shared"
+  | "requires_approval";
 
 export type DeductionType =
   | "marketing_recoup"
-  | "production_recoup"
+  | "production_overage"
+  | "hospitality_overage"
+  | "backline_overage"
   | "prior_advance"
   | "other";
 
-export type DeductionTreatment =
+export type DeductionCapTreatment =
   | "inside_cap"
   | "outside_cap"
-  | "deducted_from_gross"
-  | "deducted_from_net"
-  | "deducted_from_artist_share"
-  | "other";
+  | "not_applicable";
 
-export type OverageCategory = "hospitality" | "production" | "marketing" | "other";
-
-export type OverageTreatmentV2 =
-  | "venue_absorbs"
-  | "artist_pays"
-  | "shared_percentage";
+export type DeductionBasis =
+  | "gross"
+  | "net"
+  | "artist_share"
+  | "venue_share";
 
 export type ConditionalType =
   | "sellout_bonus"
   | "gross_threshold_bonus"
+  | "net_threshold_bonus"
   | "walkout"
   | "ratchet"
   | "other";
 
 export type ConditionalTrigger =
   | "sellout"
-  | "gross_threshold"
-  | "net_threshold"
+  | "gross"
+  | "net"
   | "capacity_percent"
-  | "breakeven";
+  | "breakeven"
+  | "attendance"
+  | "other";
 
 export type PayoutEffectType =
   | "flat_bonus"
-  | "percentage_bonus"
-  | "percentage_change"
-  | "artist_share";
+  | "percentage_changes_to"
+  | "artist_gets_percent_above_threshold"
+  | "artist_gets_all_above_threshold"
+  | "other";
 
 export type CapTerm = {
   id: string;
   category: CapCategory | null;
   categoryOther?: string | null;
   amount: number | null;
+  overageTreatment: CapOverageTreatment | null;
+  sharedPercentage: number | null;
 };
 
 export type DeductionTerm = {
@@ -84,16 +75,8 @@ export type DeductionTerm = {
   type: DeductionType | null;
   typeOther?: string | null;
   amount: number | null;
-  treatment: DeductionTreatment | null;
-  treatmentOther?: string | null;
-};
-
-export type OverageTerm = {
-  id: string;
-  category: OverageCategory | null;
-  categoryOther?: string | null;
-  treatment: OverageTreatmentV2 | null;
-  sharedPercentage: number | null;
+  capTreatment: DeductionCapTreatment | null;
+  deductionBasis: DeductionBasis | null;
 };
 
 export type ConditionalTerm = {
@@ -109,15 +92,10 @@ export type ConditionalTerm = {
 };
 
 export type SettlementTerms = {
-  marketingRecoupTreatment: MarketingRecoupTreatment | null;
-  hospitalityOverageTreatment: OverageTreatment | null;
-  productionOverageTreatment: OverageTreatment | null;
-  priorAdvanceTreatment: PriorAdvanceTreatment | null;
   approvalStatus: ApprovalStatus;
   approvedAt: string | null;
   caps: CapTerm[];
   deductions: DeductionTerm[];
-  overages: OverageTerm[];
   conditionals: ConditionalTerm[];
   otherTerms: string | null;
 };
@@ -156,61 +134,30 @@ type ApprovalEmailInput = {
   terms: SettlementTerms;
 };
 
+type LegacyOverage = {
+  id?: string;
+  category?: unknown;
+  categoryOther?: unknown;
+  treatment?: unknown;
+  sharedPercentage?: unknown;
+};
+
 const TERMS_DEAL_TYPES = new Set(["vs", "percentage_of_net"]);
 
-export const MARKETING_RECOUP_OPTIONS: {
-  value: MarketingRecoupTreatment;
-  label: string;
-}[] = [
-  { value: "none", label: "None" },
-  { value: "inside_expense_cap", label: "Included inside expense cap" },
-  { value: "outside_expense_cap", label: "In addition to expense cap" },
-  { value: "deduct_before_percentage", label: "Deduct before artist percentage" },
-  { value: "agent_confirmation_needed", label: "Agent confirmation needed" },
-];
-
-export const OVERAGE_OPTIONS: { value: OverageTreatment; label: string }[] = [
-  { value: "none", label: "None" },
-  { value: "venue_absorbs", label: "Venue absorbs" },
-  { value: "artist_pays", label: "Artist pays" },
-  { value: "agent_preapproval_required", label: "Agent preapproval required" },
-  { value: "agent_confirmation_needed", label: "Agent confirmation needed" },
-];
-
-export const PRIOR_ADVANCE_OPTIONS: {
-  value: PriorAdvanceTreatment;
-  label: string;
-}[] = [
-  { value: "none", label: "None" },
-  { value: "deduct_before_percentage", label: "Deduct before artist percentage" },
-  { value: "deduct_after_percentage", label: "Deduct after artist percentage" },
-  { value: "agent_confirmation_needed", label: "Agent confirmation needed" },
-];
-
 const EMPTY_TERMS: SettlementTerms = {
-  marketingRecoupTreatment: null,
-  hospitalityOverageTreatment: null,
-  productionOverageTreatment: null,
-  priorAdvanceTreatment: null,
   approvalStatus: "not_sent",
   approvedAt: null,
   caps: [],
   deductions: [],
-  overages: [],
   conditionals: [],
   otherTerms: null,
 };
 
 export const DEFAULT_REVIEWED_TERMS: SettlementTerms = {
-  marketingRecoupTreatment: "none",
-  hospitalityOverageTreatment: "none",
-  productionOverageTreatment: "none",
-  priorAdvanceTreatment: "none",
   approvalStatus: "not_sent",
   approvedAt: null,
   caps: [],
   deductions: [],
-  overages: [],
   conditionals: [],
   otherTerms: null,
 };
@@ -223,28 +170,15 @@ export function parseSettlementTerms(deal: Deal | null): SettlementTerms {
   if (!deal?.settlementTermsJson) return withDerivedTerms(deal, { ...EMPTY_TERMS });
 
   try {
-    const parsed = JSON.parse(deal.settlementTermsJson) as Partial<SettlementTerms>;
+    const parsed = JSON.parse(deal.settlementTermsJson) as Record<string, unknown>;
+    const caps = Array.isArray(parsed.caps)
+      ? parsed.caps.map((cap) => normalizeCap(cap as Partial<CapTerm>))
+      : [];
+    const legacyOverages = Array.isArray(parsed.overages)
+      ? parsed.overages.map((overage) => normalizeLegacyOverage(overage as LegacyOverage))
+      : [];
+
     return withDerivedTerms(deal, {
-      marketingRecoupTreatment: isMarketingTreatment(
-        parsed.marketingRecoupTreatment,
-      )
-        ? parsed.marketingRecoupTreatment
-        : null,
-      hospitalityOverageTreatment: isOverageTreatment(
-        parsed.hospitalityOverageTreatment,
-      )
-        ? parsed.hospitalityOverageTreatment
-        : null,
-      productionOverageTreatment: isOverageTreatment(
-        parsed.productionOverageTreatment,
-      )
-        ? parsed.productionOverageTreatment
-        : null,
-      priorAdvanceTreatment: isPriorAdvanceTreatment(
-        parsed.priorAdvanceTreatment,
-      )
-        ? parsed.priorAdvanceTreatment
-        : null,
       approvalStatus: isApprovalStatus(parsed.approvalStatus)
         ? parsed.approvalStatus
         : "not_sent",
@@ -252,15 +186,16 @@ export function parseSettlementTerms(deal: Deal | null): SettlementTerms {
         typeof parsed.approvedAt === "string" && parsed.approvedAt.length > 0
           ? parsed.approvedAt
           : null,
-      caps: Array.isArray(parsed.caps) ? parsed.caps.map(normalizeCap) : [],
+      caps: mergeLegacyOverages(caps, legacyOverages),
       deductions: Array.isArray(parsed.deductions)
-        ? parsed.deductions.map(normalizeDeduction)
-        : [],
-      overages: Array.isArray(parsed.overages)
-        ? parsed.overages.map(normalizeOverage)
+        ? parsed.deductions.map((deduction) =>
+            normalizeDeduction(deduction as Partial<DeductionTerm>),
+          )
         : [],
       conditionals: Array.isArray(parsed.conditionals)
-        ? parsed.conditionals.map(normalizeConditional)
+        ? parsed.conditionals.map((conditional) =>
+            normalizeConditional(conditional as Partial<ConditionalTerm>),
+          )
         : [],
       otherTerms:
         typeof parsed.otherTerms === "string" && parsed.otherTerms.length > 0
@@ -273,7 +208,14 @@ export function parseSettlementTerms(deal: Deal | null): SettlementTerms {
 }
 
 export function serializeSettlementTerms(terms: SettlementTerms) {
-  return JSON.stringify(terms);
+  return JSON.stringify({
+    approvalStatus: terms.approvalStatus,
+    approvedAt: terms.approvedAt,
+    caps: terms.caps.map(normalizeCap),
+    deductions: terms.deductions.map(normalizeDeduction),
+    conditionals: terms.conditionals.map(normalizeConditional),
+    otherTerms: terms.otherTerms,
+  });
 }
 
 export function computeTermsStatus(
@@ -292,7 +234,7 @@ export function computeTermsStatus(
     };
   }
 
-  const inputStatuses = getDealInputStatuses(deal, terms).filter(
+  const inputStatuses = getDealInputStatuses(deal).filter(
     (input) => input.state !== "info",
   );
   const missingCount = inputStatuses.filter(
@@ -308,7 +250,7 @@ export function computeTermsStatus(
     return {
       state: "missing_terms",
       label: "Missing inputs",
-      description: `${missingCount} deal input${missingCount === 1 ? "" : "s"} need${missingCount === 1 ? "s" : ""} a reviewed value before approval can be sent.`,
+      description: `${missingCount} core deal input${missingCount === 1 ? "" : "s"} need${missingCount === 1 ? "s" : ""} a reviewed value. Optional warnings can still be sent for agent clarification.`,
       missingCount,
       needsAgentCount,
       completedCount,
@@ -319,8 +261,8 @@ export function computeTermsStatus(
   if (needsAgentCount > 0) {
     return {
       state: "needs_agent_confirmation",
-      label: "Missing inputs",
-      description: `${needsAgentCount} deal input${needsAgentCount === 1 ? "" : "s"} still need${needsAgentCount === 1 ? "s" : ""} agent confirmation before terms can be approved.`,
+      label: "Requires approval",
+      description: `${needsAgentCount} deal input${needsAgentCount === 1 ? "" : "s"} still need${needsAgentCount === 1 ? "s" : ""} agent confirmation before the deal can be approved.`,
       missingCount,
       needsAgentCount,
       completedCount,
@@ -333,7 +275,7 @@ export function computeTermsStatus(
       state: "terms_approved",
       label: "Approved",
       description:
-        "The required deal inputs are complete and the agent has confirmed the approval email.",
+        "The deal inputs are complete and the agent has confirmed the approval email.",
       missingCount,
       needsAgentCount,
       completedCount: inputStatuses.length,
@@ -370,78 +312,15 @@ export function shouldShowDealNotApproved(summary: TermsStatusSummary) {
   return summary.state !== "not_in_scope" && summary.state !== "terms_approved";
 }
 
-export function getTreatmentStatus(value: string | null | undefined) {
-  if (value == null) return "missing";
-  if (value === "agent_confirmation_needed") return "needs_agent";
-  return "complete";
-}
-
-export function getDealInputStatuses(
-  deal: Deal | null,
-  terms: SettlementTerms,
-): DealInputStatus[] {
+export function getDealInputStatuses(deal: Deal | null): DealInputStatus[] {
   if (!deal) return [];
 
-  const capStatuses = terms.caps.flatMap((cap, index): DealInputStatus[] => {
-    if (!cap.category && cap.amount == null) return [];
-    return [
-      {
-        label: `Cap ${index + 1}`,
-        value: formatCap(cap),
-        state: cap.category && cap.amount != null ? "complete" : "missing",
-      },
-    ];
-  });
-
-  const deductionStatuses = terms.deductions.flatMap(
-    (deduction, index): DealInputStatus[] => {
-      if (!deduction.type && deduction.amount == null) return [];
-      return [
-        {
-          label: `Deduction ${index + 1}`,
-          value: formatDeduction(deduction),
-          state:
-            deduction.type && deduction.amount != null ? "complete" : "missing",
-        },
-      ];
-    },
-  );
-
-  const overageStatuses = terms.overages.flatMap(
-    (overage, index): DealInputStatus[] => {
-      if (!overage.category) return [];
-      return [
-        {
-          label: `Overage ${index + 1}`,
-          value: formatOverage(overage),
-          state:
-            overage.category &&
-            (overage.treatment !== "shared_percentage" ||
-              overage.sharedPercentage != null)
-              ? "complete"
-              : "missing",
-        },
-      ];
-    },
-  );
-
-  const conditionalStatuses = terms.conditionals.flatMap(
-    (conditional, index): DealInputStatus[] => {
-      const untouched =
-        !conditional.type &&
-        !conditional.label;
-      if (untouched) return [];
-      return [
-        {
-          label: `Conditional ${index + 1}`,
-          value: formatConditional(conditional),
-          state: conditional.type ? "complete" : "missing",
-        },
-      ];
-    },
-  );
-
   return [
+    {
+      label: "Deal type",
+      value: deal.dealType || "Missing",
+      state: deal.dealType ? "complete" : "missing",
+    },
     ...(deal.dealType === "vs"
       ? [
           {
@@ -467,21 +346,7 @@ export function getDealInputStatuses(
       value: deal.percentageBasis ?? "Missing",
       state: deal.percentageBasis ? "complete" : "missing",
     },
-    ...capStatuses,
-    ...deductionStatuses,
-    ...overageStatuses,
-    ...conditionalStatuses,
   ];
-}
-
-export function getTreatmentLabel(value: string | null | undefined) {
-  if (!value) return "Missing";
-  const allOptions = [
-    ...MARKETING_RECOUP_OPTIONS,
-    ...OVERAGE_OPTIONS,
-    ...PRIOR_ADVANCE_OPTIONS,
-  ];
-  return allOptions.find((option) => option.value === value)?.label ?? value;
 }
 
 export function buildTermsSummary(deal: Deal, terms: SettlementTerms) {
@@ -493,13 +358,10 @@ export function buildTermsSummary(deal: Deal, terms: SettlementTerms) {
   return [
     intro,
     terms.caps.length > 0
-      ? `Caps: ${terms.caps.map(formatCap).join("; ")}.`
+      ? `Caps & overage: ${terms.caps.map(formatCap).join("; ")}.`
       : null,
     terms.deductions.length > 0
       ? `Deductions/recoups: ${terms.deductions.map(formatDeduction).join("; ")}.`
-      : null,
-    terms.overages.length > 0
-      ? `Overages: ${terms.overages.map(formatOverage).join("; ")}.`
       : null,
     terms.conditionals.length > 0
       ? `Conditionals: ${terms.conditionals.map(formatConditional).join("; ")}.`
@@ -534,14 +396,13 @@ export function buildApprovalEmail({
     "",
     "Base deal:",
     `- Deal: ${deal.dealType === "vs" ? `${formatMoney(deal.guaranteeAmount)} vs ` : ""}${formatPercentage(deal)} of ${deal.percentageBasis ?? "net"}`,
-    bonuses.length > 0 ? `- Bonuses: ${formatBonuses(bonuses)}` : null,
+    bonuses.length > 0 ? `- Existing bonuses: ${formatBonuses(bonuses)}` : null,
     "",
     "Deal inputs for approval:",
-    ...terms.caps.map((cap) => `- Cap: ${formatCap(cap)}`),
+    ...terms.caps.map((cap) => `- Cap & overage: ${formatCap(cap)}`),
     ...terms.deductions.map(
       (deduction) => `- Deduction/recoup: ${formatDeduction(deduction)}`,
     ),
-    ...terms.overages.map((overage) => `- Overage: ${formatOverage(overage)}`),
     ...terms.conditionals.map(
       (conditional) => `- Conditional: ${formatConditional(conditional)}`,
     ),
@@ -578,6 +439,8 @@ function withDerivedTerms(deal: Deal | null, terms: SettlementTerms) {
       id: "cap_general_expense",
       category: "general_expense",
       amount: deal.expenseCap,
+      overageTreatment: null,
+      sharedPercentage: null,
     });
   }
   if (!hasHospitalityCap && deal.hospitalityCap != null) {
@@ -585,6 +448,8 @@ function withDerivedTerms(deal: Deal | null, terms: SettlementTerms) {
       id: "cap_hospitality",
       category: "hospitality",
       amount: deal.hospitalityCap,
+      overageTreatment: null,
+      sharedPercentage: null,
     });
   }
 
@@ -606,7 +471,7 @@ function bonusToConditional(bonus: Bonus): ConditionalTerm {
     return {
       id: `conditional_bonus_${bonus.type}_${bonus.threshold}`,
       type: "gross_threshold_bonus",
-      trigger: "gross_threshold",
+      trigger: "gross",
       triggerValue: bonus.threshold,
       payoutEffectType: "flat_bonus",
       payoutEffectValue: bonus.amount,
@@ -645,9 +510,9 @@ function bonusToConditional(bonus: Bonus): ConditionalTerm {
   return {
     id: `conditional_bonus_${bonus.type}`,
     type: "ratchet",
-    trigger: "gross_threshold",
+    trigger: "gross",
     triggerValue: bonus.tiers[0]?.from ?? null,
-    payoutEffectType: "percentage_change",
+    payoutEffectType: "percentage_changes_to",
     payoutEffectValue: bonus.tiers[0]?.percentage
       ? bonus.tiers[0].percentage * 100
       : null,
@@ -662,27 +527,21 @@ function normalizeCap(value: Partial<CapTerm>): CapTerm {
     category: isCapCategory(value.category) ? value.category : null,
     categoryOther: stringOrNull(value.categoryOther),
     amount: numberOrNull(value.amount),
+    overageTreatment: isCapOverageTreatment(value.overageTreatment)
+      ? value.overageTreatment
+      : null,
+    sharedPercentage: numberOrNull(value.sharedPercentage),
   };
 }
 
-function normalizeDeduction(value: Partial<DeductionTerm>): DeductionTerm {
+function normalizeDeduction(value: Partial<DeductionTerm> & Record<string, unknown>): DeductionTerm {
   return {
     id: typeof value.id === "string" ? value.id : randomId("deduction"),
-    type: isDeductionType(value.type) ? value.type : null,
+    type: normalizeDeductionType(value.type),
     typeOther: stringOrNull(value.typeOther),
     amount: numberOrNull(value.amount),
-    treatment: isDeductionTreatment(value.treatment) ? value.treatment : null,
-    treatmentOther: stringOrNull(value.treatmentOther),
-  };
-}
-
-function normalizeOverage(value: Partial<OverageTerm>): OverageTerm {
-  return {
-    id: typeof value.id === "string" ? value.id : randomId("overage"),
-    category: isOverageCategory(value.category) ? value.category : null,
-    categoryOther: stringOrNull(value.categoryOther),
-    treatment: isOverageTreatmentV2(value.treatment) ? value.treatment : null,
-    sharedPercentage: numberOrNull(value.sharedPercentage),
+    capTreatment: normalizeCapTreatment(value.capTreatment ?? value.treatment),
+    deductionBasis: normalizeDeductionBasis(value.deductionBasis ?? value.treatment),
   };
 }
 
@@ -691,20 +550,57 @@ function normalizeConditional(value: Partial<ConditionalTerm>): ConditionalTerm 
     id: typeof value.id === "string" ? value.id : randomId("conditional"),
     type: isConditionalType(value.type) ? value.type : null,
     typeOther: stringOrNull(value.typeOther),
-    trigger: isConditionalTrigger(value.trigger) ? value.trigger : null,
+    trigger: normalizeConditionalTrigger(value.trigger),
     triggerValue: numberOrNull(value.triggerValue),
-    payoutEffectType: isPayoutEffectType(value.payoutEffectType)
-      ? value.payoutEffectType
-      : null,
+    payoutEffectType: normalizePayoutEffectType(value.payoutEffectType),
     payoutEffectValue: numberOrNull(value.payoutEffectValue),
     stacks: value.stacks === true,
     label: stringOrNull(value.label),
   };
 }
 
+function normalizeLegacyOverage(value: LegacyOverage): CapTerm {
+  return {
+    id: typeof value.id === "string" ? value.id : randomId("cap"),
+    category: isCapCategory(value.category) ? value.category : null,
+    categoryOther: stringOrNull(value.categoryOther),
+    amount: null,
+    overageTreatment: normalizeLegacyOverageTreatment(value.treatment),
+    sharedPercentage: numberOrNull(value.sharedPercentage),
+  };
+}
+
+function mergeLegacyOverages(caps: CapTerm[], legacyOverages: CapTerm[]) {
+  if (legacyOverages.length === 0) return caps;
+  const merged = [...caps];
+
+  for (const legacy of legacyOverages) {
+    if (!legacy.category) continue;
+    const existing = merged.find((cap) => cap.category === legacy.category);
+    if (existing) {
+      existing.overageTreatment =
+        existing.overageTreatment ?? legacy.overageTreatment;
+      existing.sharedPercentage =
+        existing.sharedPercentage ?? legacy.sharedPercentage;
+    } else {
+      merged.push(legacy);
+    }
+  }
+
+  return merged;
+}
+
 export function formatCap(cap: CapTerm) {
-  const category = cap.category === "other" ? cap.categoryOther || "Other" : labelize(cap.category);
-  return `${category || "Missing category"} · ${cap.amount != null ? formatMoney(cap.amount) : "Missing amount"}`;
+  const category =
+    cap.category === "other" ? cap.categoryOther || "Other" : labelize(cap.category);
+  const overage = formatCapOverage(cap);
+  return [
+    category || "Missing category",
+    cap.amount != null ? formatMoney(cap.amount) : "Missing amount",
+    overage,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function formatDeduction(deduction: DeductionTerm) {
@@ -712,30 +608,12 @@ export function formatDeduction(deduction: DeductionTerm) {
     deduction.type === "other"
       ? deduction.typeOther || "Other"
       : labelize(deduction.type);
-  const treatment =
-    deduction.treatment === "other"
-      ? deduction.treatmentOther || "Other treatment"
-      : labelize(deduction.treatment);
   return [
     type || "Missing type",
     deduction.amount != null ? formatMoney(deduction.amount) : "Missing amount",
-    treatment ? `Treatment: ${treatment}` : null,
+    `Cap: ${deduction.capTreatment ? labelize(deduction.capTreatment) : "Missing input"}`,
+    `Basis: ${deduction.deductionBasis ? labelize(deduction.deductionBasis) : "Missing input"}`,
   ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-export function formatOverage(overage: OverageTerm) {
-  const category =
-    overage.category === "other"
-      ? overage.categoryOther || "Other"
-      : labelize(overage.category);
-  const treatment = labelize(overage.treatment);
-  const shared =
-    overage.treatment === "shared_percentage" && overage.sharedPercentage != null
-      ? ` ${overage.sharedPercentage}%`
-      : "";
-  return [category || "Missing category", treatment ? `${treatment}${shared}` : null]
     .filter(Boolean)
     .join(" · ");
 }
@@ -747,19 +625,31 @@ export function formatConditional(conditional: ConditionalTerm) {
       : labelize(conditional.type);
   return [
     type || "Missing type",
-    labelize(conditional.trigger),
+    conditional.trigger ? `Trigger: ${labelize(conditional.trigger)}` : "Trigger: Missing input",
     conditional.triggerValue != null
-      ? String(conditional.triggerValue)
+      ? `Value: ${conditional.triggerValue}`
       : null,
-    labelize(conditional.payoutEffectType),
+    conditional.payoutEffectType
+      ? `Payout: ${labelize(conditional.payoutEffectType)}`
+      : "Payout: Missing input",
     conditional.payoutEffectValue != null
-      ? String(conditional.payoutEffectValue)
+      ? `Payout value: ${conditional.payoutEffectValue}`
       : null,
     conditional.stacks ? "stacks" : "does not stack",
     conditional.label,
   ]
     .filter(Boolean)
     .join(" · ");
+}
+
+function formatCapOverage(cap: CapTerm) {
+  if (!cap.overageTreatment) return "Overage: Missing input";
+  if (cap.overageTreatment === "shared") {
+    return cap.sharedPercentage != null
+      ? `Overage: Shared ${cap.sharedPercentage}%`
+      : "Overage: Shared percentage missing";
+  }
+  return `Overage: ${labelize(cap.overageTreatment)}`;
 }
 
 function labelize(value: string | null | undefined) {
@@ -782,22 +672,6 @@ function stringOrNull(value: unknown) {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-function isMarketingTreatment(
-  value: unknown,
-): value is MarketingRecoupTreatment {
-  return MARKETING_RECOUP_OPTIONS.some((option) => option.value === value);
-}
-
-function isOverageTreatment(value: unknown): value is OverageTreatment {
-  return OVERAGE_OPTIONS.some((option) => option.value === value);
-}
-
-function isPriorAdvanceTreatment(
-  value: unknown,
-): value is PriorAdvanceTreatment {
-  return PRIOR_ADVANCE_OPTIONS.some((option) => option.value === value);
-}
-
 function isApprovalStatus(value: unknown): value is ApprovalStatus {
   return value === "not_sent" || value === "sent" || value === "approved";
 }
@@ -808,72 +682,109 @@ function isCapCategory(value: unknown): value is CapCategory {
     value === "hospitality" ||
     value === "marketing" ||
     value === "production" ||
+    value === "backline" ||
     value === "other"
   );
+}
+
+function isCapOverageTreatment(value: unknown): value is CapOverageTreatment {
+  return (
+    value === "venue_absorbs" ||
+    value === "artist_pays" ||
+    value === "shared" ||
+    value === "requires_approval"
+  );
+}
+
+function normalizeLegacyOverageTreatment(value: unknown): CapOverageTreatment | null {
+  if (isCapOverageTreatment(value)) return value;
+  if (value === "shared_percentage") return "shared";
+  return null;
+}
+
+function normalizeDeductionType(value: unknown): DeductionType | null {
+  if (isDeductionType(value)) return value;
+  if (value === "production_recoup") return "production_overage";
+  return null;
 }
 
 function isDeductionType(value: unknown): value is DeductionType {
   return (
     value === "marketing_recoup" ||
-    value === "production_recoup" ||
+    value === "production_overage" ||
+    value === "hospitality_overage" ||
+    value === "backline_overage" ||
     value === "prior_advance" ||
     value === "other"
   );
 }
 
-function isDeductionTreatment(value: unknown): value is DeductionTreatment {
-  return (
+function normalizeCapTreatment(value: unknown): DeductionCapTreatment | null {
+  if (
     value === "inside_cap" ||
     value === "outside_cap" ||
-    value === "deducted_from_gross" ||
-    value === "deducted_from_net" ||
-    value === "deducted_from_artist_share" ||
-    value === "other"
-  );
+    value === "not_applicable"
+  ) {
+    return value;
+  }
+  return null;
 }
 
-function isOverageCategory(value: unknown): value is OverageCategory {
-  return (
-    value === "hospitality" ||
-    value === "production" ||
-    value === "marketing" ||
-    value === "other"
-  );
-}
-
-function isOverageTreatmentV2(value: unknown): value is OverageTreatmentV2 {
-  return (
-    value === "venue_absorbs" ||
-    value === "artist_pays" ||
-    value === "shared_percentage"
-  );
+function normalizeDeductionBasis(value: unknown): DeductionBasis | null {
+  if (
+    value === "gross" ||
+    value === "net" ||
+    value === "artist_share" ||
+    value === "venue_share"
+  ) {
+    return value;
+  }
+  if (value === "deducted_from_gross") return "gross";
+  if (value === "deducted_from_net") return "net";
+  if (value === "deducted_from_artist_share") return "artist_share";
+  return null;
 }
 
 function isConditionalType(value: unknown): value is ConditionalType {
   return (
     value === "sellout_bonus" ||
     value === "gross_threshold_bonus" ||
+    value === "net_threshold_bonus" ||
     value === "walkout" ||
     value === "ratchet" ||
     value === "other"
   );
 }
 
-function isConditionalTrigger(value: unknown): value is ConditionalTrigger {
-  return (
+function normalizeConditionalTrigger(value: unknown): ConditionalTrigger | null {
+  if (
     value === "sellout" ||
-    value === "gross_threshold" ||
-    value === "net_threshold" ||
+    value === "gross" ||
+    value === "net" ||
     value === "capacity_percent" ||
-    value === "breakeven"
-  );
+    value === "breakeven" ||
+    value === "attendance" ||
+    value === "other"
+  ) {
+    return value;
+  }
+  if (value === "gross_threshold") return "gross";
+  if (value === "net_threshold") return "net";
+  return null;
 }
 
-function isPayoutEffectType(value: unknown): value is PayoutEffectType {
-  return (
+function normalizePayoutEffectType(value: unknown): PayoutEffectType | null {
+  if (
     value === "flat_bonus" ||
-    value === "percentage_bonus" ||
-    value === "percentage_change" ||
-    value === "artist_share"
-  );
+    value === "percentage_changes_to" ||
+    value === "artist_gets_percent_above_threshold" ||
+    value === "artist_gets_all_above_threshold" ||
+    value === "other"
+  ) {
+    return value;
+  }
+  if (value === "percentage_change") return "percentage_changes_to";
+  if (value === "percentage_bonus") return "artist_gets_percent_above_threshold";
+  if (value === "artist_share") return "artist_gets_all_above_threshold";
+  return null;
 }

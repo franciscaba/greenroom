@@ -52,7 +52,6 @@ const INPUT_STATE_COPY: Record<
 export function DealTermsPanel({
   showId,
   deal,
-  terms,
   summary,
   bonuses = [],
   className,
@@ -93,7 +92,7 @@ export function DealTermsPanel({
               ? isApproved
                 ? "Current deal economics and agent-approved inputs."
                 : "Current deal economics and approval blocker."
-              : "Base deal economics, required payout treatments, and current approval status in one place."}
+              : "Base deal economics, payout-impacting inputs, and current approval status in one place."}
           </CardDescription>
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-2">
@@ -233,11 +232,11 @@ export function DealTermsPanel({
                     </p>
                   </div>
                   <PlainBadge variant={badgeVariant(summary)}>
-                    {summary.completedCount}/{summary.totalCount} treatments
+                    {summary.completedCount}/{summary.totalCount} inputs
                   </PlainBadge>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {getDealInputStatuses(deal, terms).map((item) => (
+                  {getDealInputStatuses(deal).map((item) => (
                     <InputFlag key={item.label} {...item} />
                   ))}
                 </div>
