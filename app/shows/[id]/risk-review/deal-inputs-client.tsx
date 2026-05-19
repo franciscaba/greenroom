@@ -492,6 +492,13 @@ function ApprovalSnapshot({
   canSend: boolean;
   onEmail: () => void;
 }) {
+  const approvedBy =
+    terms.approvedByName ??
+    [...terms.approvalEvents]
+      .reverse()
+      .find((event) => event.status === "approved")?.actorName ??
+    "—";
+
   return (
     <aside className="space-y-5">
       <Card accent={statusAccent(summary)}>
@@ -522,7 +529,14 @@ function ApprovalSnapshot({
                 {formatApprovalTimestamp(terms.approvedAt)}
               </span>
             </div>
+            <div className="mt-1 text-[12px] text-ink-500">
+              Approved by:{" "}
+              <span className="text-ink-800">
+                {approvedBy}
+              </span>
+            </div>
           </div>
+          <ApprovalAuditLog terms={terms} />
           <div className="rounded-lg bg-canvas-soft p-3 ring-1 ring-ink-200/60">
             <div className="eyebrow mb-2 text-[10px] text-ink-500">Agent</div>
             <div className="text-[13px] font-medium text-ink-900">
@@ -1058,6 +1072,8 @@ function EmailModal({
         <form action={confirmAsAgent}>
           <input type="hidden" name="showId" value={show.id} />
           <input type="hidden" name="dealId" value={deal.id} />
+          <input type="hidden" name="agentName" value={agent.name ?? "Agent"} />
+          <input type="hidden" name="agentEmail" value={agent.email ?? ""} />
           <Button variant="brand" disabled={summary.state === "missing_terms"}>
             <CheckCircle2 className="h-4 w-4" />
             Confirm as agent
@@ -1237,6 +1253,41 @@ function SnapshotMetric({ label, value }: { label: string; value: string }) {
       <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.08em] text-ink-400">
         {label}
       </div>
+    </div>
+  );
+}
+
+function ApprovalAuditLog({ terms }: { terms: SettlementTerms }) {
+  const events = [...terms.approvalEvents].reverse().slice(0, 4);
+
+  return (
+    <div className="rounded-lg bg-canvas-soft p-3 ring-1 ring-ink-200/60">
+      <div className="eyebrow mb-2 text-[10px] text-ink-500">
+        Approval audit
+      </div>
+      {events.length === 0 ? (
+        <div className="text-[12px] text-ink-400">No status changes yet.</div>
+      ) : (
+        <div className="space-y-2">
+          {events.map((event) => (
+            <div key={event.id} className="text-[12px] leading-relaxed">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-medium capitalize text-ink-900">
+                  {getApprovalStatusLabel(event.status)}
+                </span>
+                <span className="font-mono text-[11px] tabular text-ink-500">
+                  {formatApprovalTimestamp(event.at)}
+                </span>
+              </div>
+              <div className="mt-0.5 text-ink-500">
+                {event.actorName}
+                {event.actorEmail ? ` · ${event.actorEmail}` : ""} ·{" "}
+                {event.actorRole}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

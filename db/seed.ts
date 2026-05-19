@@ -1359,6 +1359,26 @@ async function main() {
     settlementTermsJson: JSON.stringify({
       approvalStatus: "approved",
       approvedAt: "2025-03-20T16:30:00.000Z",
+      approvedByName: "Daniel Hwang",
+      approvedByEmail: "dhwang@wme.example",
+      approvalEvents: [
+        {
+          id: "approval_event_coastal_sent",
+          status: "sent",
+          at: "2025-03-20T15:45:00.000Z",
+          actorName: "Mariana Reyes",
+          actorEmail: null,
+          actorRole: "booker",
+        },
+        {
+          id: "approval_event_coastal_approved",
+          status: "approved",
+          at: "2025-03-20T16:30:00.000Z",
+          actorName: "Daniel Hwang",
+          actorEmail: "dhwang@wme.example",
+          actorRole: "agent",
+        },
+      ],
       caps: [
         {
           id: "cap_general_expense",

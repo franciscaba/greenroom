@@ -5,6 +5,8 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { deals } from "@/db/schema";
 import {
+  type ApprovalActorRole,
+  type ApprovalStatus,
   type CapTerm,
   type ConditionalTerm,
   type DeductionTerm,
@@ -18,10 +20,14 @@ export async function saveDealInputs(formData: FormData) {
   const dealId = String(formData.get("dealId") ?? "");
   const dealType = String(formData.get("dealType") ?? "");
   const percentageBasis = nullable(formData.get("percentageBasis"));
+  const existingTerms = dealId ? await loadTerms(dealId) : null;
 
-  const terms: SettlementTerms = {
+  const baseTerms: SettlementTerms = {
     approvalStatus: "not_sent",
     approvedAt: null,
+    approvedByName: null,
+    approvedByEmail: null,
+    approvalEvents: existingTerms?.approvalEvents ?? [],
     caps: parseJsonField<CapTerm[]>(formData.get("capsJson"), []),
     deductions: parseJsonField<DeductionTerm[]>(
       formData.get("deductionsJson"),
@@ -33,6 +39,20 @@ export async function saveDealInputs(formData: FormData) {
     ),
     otherTerms: nullable(formData.get("otherTerms")),
   };
+  const terms = existingTerms
+    ? {
+        ...withApprovalEvent(existingTerms, {
+          status: "not_sent",
+          actorName: "Mariana Reyes",
+          actorEmail: null,
+          actorRole: "booker",
+        }),
+        caps: baseTerms.caps,
+        deductions: baseTerms.deductions,
+        conditionals: baseTerms.conditionals,
+        otherTerms: baseTerms.otherTerms,
+      }
+    : baseTerms;
 
   if (!showId || !dealId) {
     throw new Error("Missing deal identifier.");
@@ -66,11 +86,15 @@ export async function unlockDealInputs(formData: FormData) {
   }
 
   const terms = await loadTerms(dealId);
-  await updateTerms(dealId, {
-    ...terms,
-    approvalStatus: "not_sent",
-    approvedAt: null,
-  });
+  await updateTerms(
+    dealId,
+    withApprovalEvent(terms, {
+      status: "not_sent",
+      actorName: "Mariana Reyes",
+      actorEmail: null,
+      actorRole: "booker",
+    }),
+  );
   revalidateDealPaths(showId);
 }
 
@@ -83,24 +107,38 @@ export async function sendApprovalEmail(formData: FormData) {
   }
 
   const terms = await loadTerms(dealId);
-  await updateTerms(dealId, { ...terms, approvalStatus: "sent", approvedAt: null });
+  await updateTerms(
+    dealId,
+    withApprovalEvent(terms, {
+      status: "sent",
+      actorName: "Mariana Reyes",
+      actorEmail: null,
+      actorRole: "booker",
+    }),
+  );
   revalidateDealPaths(showId);
 }
 
 export async function confirmAsAgent(formData: FormData) {
   const showId = String(formData.get("showId") ?? "");
   const dealId = String(formData.get("dealId") ?? "");
+  const agentName = nullable(formData.get("agentName")) ?? "Agent";
+  const agentEmail = nullable(formData.get("agentEmail"));
 
   if (!showId || !dealId) {
     throw new Error("Missing deal identifier.");
   }
 
   const terms = await loadTerms(dealId);
-  await updateTerms(dealId, {
-    ...terms,
-    approvalStatus: "approved",
-    approvedAt: new Date().toISOString(),
-  });
+  await updateTerms(
+    dealId,
+    withApprovalEvent(terms, {
+      status: "approved",
+      actorName: agentName,
+      actorEmail: agentEmail,
+      actorRole: "agent",
+    }),
+  );
   revalidateDealPaths(showId);
 }
 
@@ -121,6 +159,40 @@ async function updateTerms(dealId: string, terms: SettlementTerms) {
     .update(deals)
     .set({ settlementTermsJson: serializeSettlementTerms(terms) })
     .where(eq(deals.id, dealId));
+}
+
+function withApprovalEvent(
+  terms: SettlementTerms,
+  event: {
+    status: ApprovalStatus;
+    actorName: string;
+    actorEmail: string | null;
+    actorRole: ApprovalActorRole;
+  },
+): SettlementTerms {
+  if (terms.approvalStatus === event.status && event.status !== "approved") {
+    return terms;
+  }
+
+  const at = new Date().toISOString();
+  return {
+    ...terms,
+    approvalStatus: event.status,
+    approvedAt: event.status === "approved" ? at : null,
+    approvedByName: event.status === "approved" ? event.actorName : null,
+    approvedByEmail: event.status === "approved" ? event.actorEmail : null,
+    approvalEvents: [
+      ...terms.approvalEvents,
+      {
+        id: `approval_event_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        status: event.status,
+        at,
+        actorName: event.actorName,
+        actorEmail: event.actorEmail,
+        actorRole: event.actorRole,
+      },
+    ],
+  };
 }
 
 function revalidateDealPaths(showId: string) {

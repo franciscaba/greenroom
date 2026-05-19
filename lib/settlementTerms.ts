@@ -4,6 +4,17 @@ import { formatMoney } from "@/lib/format";
 
 export type ApprovalStatus = "not_sent" | "sent" | "approved";
 
+export type ApprovalActorRole = "booker" | "agent" | "system";
+
+export type ApprovalEvent = {
+  id: string;
+  status: ApprovalStatus;
+  at: string;
+  actorName: string;
+  actorEmail: string | null;
+  actorRole: ApprovalActorRole;
+};
+
 export type CapCategory =
   | "general_expense"
   | "hospitality"
@@ -94,6 +105,9 @@ export type ConditionalTerm = {
 export type SettlementTerms = {
   approvalStatus: ApprovalStatus;
   approvedAt: string | null;
+  approvedByName: string | null;
+  approvedByEmail: string | null;
+  approvalEvents: ApprovalEvent[];
   caps: CapTerm[];
   deductions: DeductionTerm[];
   conditionals: ConditionalTerm[];
@@ -147,6 +161,9 @@ const TERMS_DEAL_TYPES = new Set(["vs", "percentage_of_net"]);
 const EMPTY_TERMS: SettlementTerms = {
   approvalStatus: "not_sent",
   approvedAt: null,
+  approvedByName: null,
+  approvedByEmail: null,
+  approvalEvents: [],
   caps: [],
   deductions: [],
   conditionals: [],
@@ -156,6 +173,9 @@ const EMPTY_TERMS: SettlementTerms = {
 export const DEFAULT_REVIEWED_TERMS: SettlementTerms = {
   approvalStatus: "not_sent",
   approvedAt: null,
+  approvedByName: null,
+  approvedByEmail: null,
+  approvalEvents: [],
   caps: [],
   deductions: [],
   conditionals: [],
@@ -177,15 +197,38 @@ export function parseSettlementTerms(deal: Deal | null): SettlementTerms {
     const legacyOverages = Array.isArray(parsed.overages)
       ? parsed.overages.map((overage) => normalizeLegacyOverage(overage as LegacyOverage))
       : [];
+    const approvedAt =
+      typeof parsed.approvedAt === "string" && parsed.approvedAt.length > 0
+        ? parsed.approvedAt
+        : null;
+    const approvedByName = stringOrNull(parsed.approvedByName);
+    const approvedByEmail = stringOrNull(parsed.approvedByEmail);
+    const approvalEvents = Array.isArray(parsed.approvalEvents)
+      ? parsed.approvalEvents
+          .map(normalizeApprovalEvent)
+          .filter((event): event is ApprovalEvent => event !== null)
+      : [];
 
     return withDerivedTerms(deal, {
       approvalStatus: isApprovalStatus(parsed.approvalStatus)
         ? parsed.approvalStatus
         : "not_sent",
-      approvedAt:
-        typeof parsed.approvedAt === "string" && parsed.approvedAt.length > 0
-          ? parsed.approvedAt
-          : null,
+      approvedAt,
+      approvedByName,
+      approvedByEmail,
+      approvalEvents:
+        approvalEvents.length > 0 || !approvedAt
+          ? approvalEvents
+          : [
+              {
+                id: "approval_event_legacy_approved",
+                status: "approved",
+                at: approvedAt,
+                actorName: approvedByName ?? "Agent",
+                actorEmail: approvedByEmail,
+                actorRole: "agent",
+              },
+            ],
       caps: mergeLegacyOverages(caps, legacyOverages),
       deductions: Array.isArray(parsed.deductions)
         ? parsed.deductions.map((deduction) =>
@@ -211,6 +254,11 @@ export function serializeSettlementTerms(terms: SettlementTerms) {
   return JSON.stringify({
     approvalStatus: terms.approvalStatus,
     approvedAt: terms.approvedAt,
+    approvedByName: terms.approvedByName,
+    approvedByEmail: terms.approvedByEmail,
+    approvalEvents: terms.approvalEvents
+      .map(normalizeApprovalEvent)
+      .filter((event): event is ApprovalEvent => event !== null),
     caps: terms.caps.map(normalizeCap),
     deductions: terms.deductions.map(normalizeDeduction),
     conditionals: terms.conditionals.map(normalizeConditional),
@@ -559,6 +607,28 @@ function normalizeConditional(value: Partial<ConditionalTerm>): ConditionalTerm 
   };
 }
 
+function normalizeApprovalEvent(value: unknown): ApprovalEvent | null {
+  if (!value || typeof value !== "object") return null;
+  const event = value as Record<string, unknown>;
+  const status = event.status;
+  const at = event.at;
+  const actorName = event.actorName;
+  if (!isApprovalStatus(status)) return null;
+  if (typeof at !== "string" || at.length === 0) return null;
+  if (typeof actorName !== "string" || actorName.length === 0) return null;
+
+  return {
+    id: typeof event.id === "string" ? event.id : randomId("approval_event"),
+    status,
+    at,
+    actorName,
+    actorEmail: stringOrNull(event.actorEmail),
+    actorRole: isApprovalActorRole(event.actorRole)
+      ? event.actorRole
+      : "system",
+  };
+}
+
 function normalizeLegacyOverage(value: LegacyOverage): CapTerm {
   return {
     id: typeof value.id === "string" ? value.id : randomId("cap"),
@@ -674,6 +744,10 @@ function stringOrNull(value: unknown) {
 
 function isApprovalStatus(value: unknown): value is ApprovalStatus {
   return value === "not_sent" || value === "sent" || value === "approved";
+}
+
+function isApprovalActorRole(value: unknown): value is ApprovalActorRole {
+  return value === "booker" || value === "agent" || value === "system";
 }
 
 function isCapCategory(value: unknown): value is CapCategory {
