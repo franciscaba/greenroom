@@ -47,9 +47,9 @@ export function TermsApprovalPanel({
             <Icon className="h-4 w-4 text-ink-700" />
           </div>
           <div>
-            <CardTitle>Deal Inputs Approval</CardTitle>
+            <CardTitle>Deal Terms Approval</CardTitle>
             <p className="mt-1 text-[12px] leading-relaxed text-ink-500">
-              Required deal inputs for Vs and % Net deals. This confirms inputs,
+              Required deal terms for Vs and % Net deals. This confirms terms,
               not final settlement math.
             </p>
           </div>
@@ -96,7 +96,7 @@ export function TermsApprovalPanel({
           <Link href={`/shows/${showId}/risk-review`}>
             <Button variant="secondary" size="sm">
               <ClipboardCheck className="h-3.5 w-3.5" />
-              Review deal inputs
+              Review deal terms
             </Button>
           </Link>
         </div>

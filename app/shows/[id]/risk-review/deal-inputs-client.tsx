@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -131,9 +131,6 @@ const CONDITIONAL_TYPE_OPTIONS: { value: ConditionalType; label: string }[] = [
   { value: "ratchet", label: "Ratchet" },
   { value: "other", label: "Other" },
 ];
-const CONDITIONAL_WARNING_OPTIONS = CONDITIONAL_TYPE_OPTIONS.filter(
-  (option) => option.value !== "other",
-);
 
 const TRIGGER_OPTIONS: { value: ConditionalTrigger; label: string }[] = [
   { value: "sellout", label: "Sellout" },
@@ -179,6 +176,7 @@ export function DealInputsClient({
   const [conditionals, setConditionals] = useState(terms.conditionals);
   const [otherTerms, setOtherTerms] = useState(terms.otherTerms ?? "");
   const [modal, setModal] = useState<ModalState>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const localTerms = useMemo<SettlementTerms>(
     () => ({
@@ -197,13 +195,17 @@ export function DealInputsClient({
     localSummary.state !== "not_in_scope" &&
     !locked;
 
+  const scheduleAutoSave = () => {
+    window.setTimeout(() => formRef.current?.requestSubmit(), 0);
+  };
+
   return (
     <>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>Deal inputs</CardTitle>
+              <CardTitle>Deal terms</CardTitle>
               <CardDescription>
                 Edit the core economics and add negotiated caps, recoups,
                 overage treatment, and conditional payout rules.
@@ -214,7 +216,7 @@ export function DealInputsClient({
             </PlainBadge>
           </CardHeader>
           <CardContent>
-            <form action={saveDealInputs} className="space-y-6">
+            <form ref={formRef} action={saveDealInputs} className="space-y-6">
               <input type="hidden" name="showId" value={show.id} />
               <input type="hidden" name="dealId" value={deal.id} />
               <input type="hidden" name="capsJson" value={JSON.stringify(caps)} />
@@ -235,7 +237,7 @@ export function DealInputsClient({
                 description="The basic negotiated structure of the deal."
               >
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <InputField label="Deal type">
+                  <InputField label="Deal type" required>
                     <select
                       name="dealType"
                       defaultValue={deal.dealType}
@@ -249,7 +251,7 @@ export function DealInputsClient({
                       <option value="door">Door deal</option>
                     </select>
                   </InputField>
-                  <InputField label="Guarantee">
+                  <InputField label="Guarantee" required={deal.dealType === "vs"}>
                     <NumberInput
                       name="guaranteeAmount"
                       defaultValue={deal.guaranteeAmount}
@@ -257,7 +259,7 @@ export function DealInputsClient({
                       disabled={locked}
                     />
                   </InputField>
-                  <InputField label="Percentage">
+                  <InputField label="Percentage" required>
                     <NumberInput
                       name="percentage"
                       defaultValue={
@@ -269,7 +271,7 @@ export function DealInputsClient({
                       disabled={locked}
                     />
                   </InputField>
-                  <InputField label="Percentage basis">
+                  <InputField label="Percentage basis" required>
                     <select
                       name="percentageBasis"
                       defaultValue={deal.percentageBasis ?? ""}
@@ -289,6 +291,13 @@ export function DealInputsClient({
                 description="Defines negotiated caps and what happens if costs exceed them."
                 locked={locked}
                 empty={caps.length === 0}
+                warning={getCapSectionWarning(caps)}
+                missingCategories={missingLabels(
+                  CAP_WARNING_OPTIONS,
+                  caps,
+                  "category",
+                )}
+                missingCategoryLabel="No cap category listed for"
                 onAdd={() =>
                   setModal({
                     kind: "cap",
@@ -306,7 +315,10 @@ export function DealInputsClient({
                     setModal({ kind: "cap", index, value: item })
                   }
                   onDelete={(index) =>
-                    setCaps(caps.filter((_, itemIndex) => itemIndex !== index))
+                    {
+                      setCaps(caps.filter((_, itemIndex) => itemIndex !== index));
+                      scheduleAutoSave();
+                    }
                   }
                 />
               </TermSection>
@@ -316,6 +328,13 @@ export function DealInputsClient({
                 description="Defines amounts that may reduce gross, net, or artist share."
                 locked={locked}
                 empty={deductions.length === 0}
+                warning={getDeductionSectionWarning(deductions)}
+                missingCategories={missingLabels(
+                  DEDUCTION_WARNING_OPTIONS,
+                  deductions,
+                  "type",
+                )}
+                missingCategoryLabel="No deduction / recoup listed for"
                 onAdd={() =>
                   setModal({
                     kind: "deduction",
@@ -333,9 +352,12 @@ export function DealInputsClient({
                     setModal({ kind: "deduction", index, value: item })
                   }
                   onDelete={(index) =>
-                    setDeductions(
-                      deductions.filter((_, itemIndex) => itemIndex !== index),
-                    )
+                    {
+                      setDeductions(
+                        deductions.filter((_, itemIndex) => itemIndex !== index),
+                      );
+                      scheduleAutoSave();
+                    }
                   }
                 />
               </TermSection>
@@ -345,6 +367,7 @@ export function DealInputsClient({
                 description="Defines payout changes triggered by performance or show conditions."
                 locked={locked}
                 empty={conditionals.length === 0}
+                warning={getConditionalSectionWarning(conditionals)}
                 onAdd={() =>
                   setModal({
                     kind: "conditional",
@@ -362,9 +385,12 @@ export function DealInputsClient({
                     setModal({ kind: "conditional", index, value: item })
                   }
                   onDelete={(index) =>
-                    setConditionals(
-                      conditionals.filter((_, itemIndex) => itemIndex !== index),
-                    )
+                    {
+                      setConditionals(
+                        conditionals.filter((_, itemIndex) => itemIndex !== index),
+                      );
+                      scheduleAutoSave();
+                    }
                   }
                 />
               </TermSection>
@@ -401,7 +427,7 @@ export function DealInputsClient({
                   </Button>
                 ) : (
                   <Button variant="brand" size="sm">
-                    Save deal inputs
+                    Save deal terms
                   </Button>
                 )}
               </div>
@@ -429,6 +455,7 @@ export function DealInputsClient({
           onSave={(value) => {
             setCaps(upsert(caps, modal.index, value));
             setModal(null);
+            scheduleAutoSave();
           }}
         />
       )}
@@ -440,6 +467,7 @@ export function DealInputsClient({
           onSave={(value) => {
             setDeductions(upsert(deductions, modal.index, value));
             setModal(null);
+            scheduleAutoSave();
           }}
         />
       )}
@@ -451,6 +479,7 @@ export function DealInputsClient({
           onSave={(value) => {
             setConditionals(upsert(conditionals, modal.index, value));
             setModal(null);
+            scheduleAutoSave();
           }}
         />
       )}
@@ -604,6 +633,9 @@ function TermSection({
   description,
   locked,
   empty,
+  warning,
+  missingCategories = [],
+  missingCategoryLabel = "No category listed for",
   onAdd,
   children,
 }: {
@@ -611,6 +643,9 @@ function TermSection({
   description: string;
   locked: boolean;
   empty: boolean;
+  warning?: string;
+  missingCategories?: string[];
+  missingCategoryLabel?: string;
   onAdd: () => void;
   children: React.ReactNode;
 }) {
@@ -618,9 +653,15 @@ function TermSection({
     <Section
       title={title}
       description={description}
-      warning={empty ? "Missing input" : undefined}
+      warning={empty ? "Missing input" : warning}
     >
       <div className="space-y-3">
+        {missingCategories.length > 0 && (
+          <div className="rounded-lg bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-900 ring-1 ring-amber-200/80">
+            <span className="font-semibold">{missingCategoryLabel}:</span>{" "}
+            {missingCategories.join(", ")}
+          </div>
+        )}
         {children}
         <Button
           type="button"
@@ -635,6 +676,39 @@ function TermSection({
       </div>
     </Section>
   );
+}
+
+function getCapSectionWarning(caps: CapTerm[]) {
+  const hasMissingOverageTreatment = caps.some((cap) => !cap.overageTreatment);
+  if (hasMissingOverageTreatment) return "Missing treatment";
+
+  const hasMissingSharedPercentage = caps.some(
+    (cap) => cap.overageTreatment === "shared" && cap.sharedPercentage == null,
+  );
+  if (hasMissingSharedPercentage) return "Missing input";
+
+  return undefined;
+}
+
+function getDeductionSectionWarning(deductions: DeductionTerm[]) {
+  const hasMissingTreatment = deductions.some(
+    (deduction) => !deduction.capTreatment || !deduction.deductionBasis,
+  );
+  if (hasMissingTreatment) return "Missing treatment";
+
+  return undefined;
+}
+
+function getConditionalSectionWarning(conditionals: ConditionalTerm[]) {
+  const hasMissingInputs = conditionals.some(
+    (conditional) =>
+      !conditional.trigger ||
+      !conditional.payoutEffectType ||
+      conditional.payoutEffectValue == null,
+  );
+  if (hasMissingInputs) return "Missing input";
+
+  return undefined;
 }
 
 function TermCards<T>({
@@ -694,15 +768,22 @@ function TermCards<T>({
 
 function InputField({
   label,
+  required = false,
   children,
 }: {
   label: string;
+  required?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <label className="block">
       <span className="eyebrow mb-2 block text-[10px] text-ink-500">
         {label}
+        {required && (
+          <span className="ml-1 text-rose-600" aria-label="required">
+            *
+          </span>
+        )}
       </span>
       {children}
     </label>
@@ -787,6 +868,7 @@ function CapModal({
     >
       <SelectField
         label="Category"
+        required
         value={value.category ?? ""}
         options={CAP_OPTIONS}
         onChange={(category) =>
@@ -802,6 +884,7 @@ function CapModal({
       )}
       <AmountInput
         label="Amount"
+        required
         value={value.amount}
         onChange={(amount) => setValue({ ...value, amount })}
       />
@@ -862,6 +945,7 @@ function DeductionModal({
     >
       <SelectField
         label="Type"
+        required
         value={value.type ?? ""}
         options={DEDUCTION_TYPE_OPTIONS}
         onChange={(type) => setValue({ ...value, type: type as DeductionType })}
@@ -875,6 +959,7 @@ function DeductionModal({
       )}
       <AmountInput
         label="Amount"
+        required
         value={value.amount}
         onChange={(amount) => setValue({ ...value, amount })}
       />
@@ -934,6 +1019,7 @@ function ConditionalModal({
     >
       <SelectField
         label="Type"
+        required
         value={value.type ?? ""}
         options={CONDITIONAL_TYPE_OPTIONS}
         onChange={(type) =>
@@ -1036,10 +1122,10 @@ function EmailModal({
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
             <div>
-              <div className="font-semibold">Possible omitted inputs</div>
+              <div className="font-semibold">Categories not listed</div>
               <p className="mt-1 leading-relaxed text-amber-900/85">
-                These categories have no saved input. Confirm they do not apply
-                before sending to the agent.
+                The email draft now shows these categories by section so the
+                agent can confirm whether they do not apply or need correction.
               </p>
               <div className="mt-3 space-y-1.5">
                 {omittedWarnings.map((warning) => (
@@ -1069,7 +1155,7 @@ function EmailModal({
             Send email
           </Button>
         </form>
-        <form action={confirmAsAgent}>
+        <form action={confirmAsAgent} onSubmit={onClose}>
           <input type="hidden" name="showId" value={show.id} />
           <input type="hidden" name="dealId" value={deal.id} />
           <input type="hidden" name="agentName" value={agent.name ?? "Agent"} />
@@ -1142,7 +1228,7 @@ function Modal({
           Cancel
         </Button>
         <Button type="button" variant="brand" disabled={!valid} onClick={onSave}>
-          Save card
+          Save card to deal terms
         </Button>
       </div>
     </ModalFrame>
@@ -1159,8 +1245,8 @@ function ModalFrame({
   children: React.ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/30 p-6 backdrop-blur-sm">
-      <div className="w-full max-w-xl rounded-xl bg-white p-5 shadow-xl ring-1 ring-ink-200/80">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink-900/30 p-6 backdrop-blur-sm">
+      <div className="max-h-[calc(100vh-3rem)] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl ring-1 ring-ink-200/80">
         <div className="mb-5">
           <h2 className="text-[15px] font-semibold text-ink-900">{title}</h2>
           <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
@@ -1175,17 +1261,19 @@ function ModalFrame({
 
 function SelectField<T extends string>({
   label,
+  required = false,
   value,
   options,
   onChange,
 }: {
   label: string;
+  required?: boolean;
   value: string;
   options: { value: T; label: string }[];
   onChange: (value: string) => void;
 }) {
   return (
-    <InputField label={label}>
+    <InputField label={label} required={required}>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -1204,15 +1292,17 @@ function SelectField<T extends string>({
 
 function TextInput({
   label,
+  required = false,
   value,
   onChange,
 }: {
   label: string;
+  required?: boolean;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <InputField label={label}>
+    <InputField label={label} required={required}>
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -1224,17 +1314,19 @@ function TextInput({
 
 function AmountInput({
   label,
+  required = false,
   value,
   suffix,
   onChange,
 }: {
   label: string;
+  required?: boolean;
   value: number | null;
   suffix?: string;
   onChange: (value: number | null) => void;
 }) {
   return (
-    <InputField label={label}>
+    <InputField label={label} required={required}>
       <NumberInput
         defaultValue={value}
         suffix={suffix}
@@ -1273,7 +1365,7 @@ function ApprovalAuditLog({ terms }: { terms: SettlementTerms }) {
             <div key={event.id} className="text-[12px] leading-relaxed">
               <div className="flex items-center justify-between gap-3">
                 <span className="font-medium capitalize text-ink-900">
-                  {getApprovalStatusLabel(event.status)}
+                  {getApprovalAuditStatusLabel(event.status)}
                 </span>
                 <span className="font-mono text-[11px] tabular text-ink-500">
                   {formatApprovalTimestamp(event.at)}
@@ -1290,6 +1382,11 @@ function ApprovalAuditLog({ terms }: { terms: SettlementTerms }) {
       )}
     </div>
   );
+}
+
+function getApprovalAuditStatusLabel(status: SettlementTerms["approvalStatus"]) {
+  if (status === "not_sent") return "Requires approval";
+  return getApprovalStatusLabel(status);
 }
 
 function emptyCap(): CapTerm {
@@ -1367,10 +1464,6 @@ function getOmittedCategoryWarnings(terms: SettlementTerms) {
       missing: missingLabels(DEDUCTION_WARNING_OPTIONS, terms.deductions, "type"),
     },
     ...getDeductionInputWarnings(terms.deductions),
-    {
-      section: "Conditionals",
-      missing: missingLabels(CONDITIONAL_WARNING_OPTIONS, terms.conditionals, "type"),
-    },
     ...getConditionalInputWarnings(terms.conditionals),
   ].filter((warning) => warning.missing.length > 0);
 }

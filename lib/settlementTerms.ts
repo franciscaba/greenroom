@@ -108,6 +108,7 @@ export type SettlementTerms = {
   approvedByName: string | null;
   approvedByEmail: string | null;
   approvalEvents: ApprovalEvent[];
+  conditionalsReviewed: boolean;
   caps: CapTerm[];
   deductions: DeductionTerm[];
   conditionals: ConditionalTerm[];
@@ -156,6 +157,22 @@ type LegacyOverage = {
   sharedPercentage?: unknown;
 };
 
+const EMAIL_CAP_CATEGORIES: { value: CapCategory; label: string }[] = [
+  { value: "general_expense", label: "General expense" },
+  { value: "hospitality", label: "Hospitality" },
+  { value: "marketing", label: "Marketing" },
+  { value: "production", label: "Production" },
+  { value: "backline", label: "Backline" },
+];
+
+const EMAIL_DEDUCTION_TYPES: { value: DeductionType; label: string }[] = [
+  { value: "marketing_recoup", label: "Marketing recoup" },
+  { value: "production_overage", label: "Production overage" },
+  { value: "hospitality_overage", label: "Hospitality overage" },
+  { value: "backline_overage", label: "Backline overage" },
+  { value: "prior_advance", label: "Prior advance" },
+];
+
 const TERMS_DEAL_TYPES = new Set(["vs", "percentage_of_net"]);
 
 const EMPTY_TERMS: SettlementTerms = {
@@ -164,6 +181,7 @@ const EMPTY_TERMS: SettlementTerms = {
   approvedByName: null,
   approvedByEmail: null,
   approvalEvents: [],
+  conditionalsReviewed: false,
   caps: [],
   deductions: [],
   conditionals: [],
@@ -176,6 +194,7 @@ export const DEFAULT_REVIEWED_TERMS: SettlementTerms = {
   approvedByName: null,
   approvedByEmail: null,
   approvalEvents: [],
+  conditionalsReviewed: false,
   caps: [],
   deductions: [],
   conditionals: [],
@@ -229,6 +248,8 @@ export function parseSettlementTerms(deal: Deal | null): SettlementTerms {
                 actorRole: "agent",
               },
             ],
+      conditionalsReviewed:
+        parsed.conditionalsReviewed === true || Array.isArray(parsed.conditionals),
       caps: mergeLegacyOverages(caps, legacyOverages),
       deductions: Array.isArray(parsed.deductions)
         ? parsed.deductions.map((deduction) =>
@@ -259,6 +280,7 @@ export function serializeSettlementTerms(terms: SettlementTerms) {
     approvalEvents: terms.approvalEvents
       .map(normalizeApprovalEvent)
       .filter((event): event is ApprovalEvent => event !== null),
+    conditionalsReviewed: terms.conditionalsReviewed,
     caps: terms.caps.map(normalizeCap),
     deductions: terms.deductions.map(normalizeDeduction),
     conditionals: terms.conditionals.map(normalizeConditional),
@@ -274,7 +296,7 @@ export function computeTermsStatus(
     return {
       state: "not_in_scope",
       label: "Not in scope",
-      description: "Deal Inputs Approval applies to Vs and % Net deals.",
+      description: "Deal Terms Approval applies to Vs and % Net deals.",
       missingCount: 0,
       needsAgentCount: 0,
       completedCount: 0,
@@ -298,7 +320,7 @@ export function computeTermsStatus(
     return {
       state: "missing_terms",
       label: "Missing inputs",
-      description: `${missingCount} core deal input${missingCount === 1 ? "" : "s"} need${missingCount === 1 ? "s" : ""} a reviewed value. Optional warnings can still be sent for agent clarification.`,
+      description: `${missingCount} core deal term${missingCount === 1 ? "" : "s"} need${missingCount === 1 ? "s" : ""} a reviewed value. Optional warnings can still be sent for agent clarification.`,
       missingCount,
       needsAgentCount,
       completedCount,
@@ -310,7 +332,7 @@ export function computeTermsStatus(
     return {
       state: "needs_agent_confirmation",
       label: "Requires approval",
-      description: `${needsAgentCount} deal input${needsAgentCount === 1 ? "" : "s"} still need${needsAgentCount === 1 ? "s" : ""} agent confirmation before the deal can be approved.`,
+      description: `${needsAgentCount} deal term${needsAgentCount === 1 ? "" : "s"} still need${needsAgentCount === 1 ? "s" : ""} agent confirmation before the deal can be approved.`,
       missingCount,
       needsAgentCount,
       completedCount,
@@ -323,7 +345,7 @@ export function computeTermsStatus(
       state: "terms_approved",
       label: "Approved",
       description:
-        "The deal inputs are complete and the agent has confirmed the approval email.",
+        "The deal terms are complete and the agent has confirmed the approval email.",
       missingCount,
       needsAgentCount,
       completedCount: inputStatuses.length,
@@ -432,29 +454,61 @@ export function buildApprovalEmail({
   deal,
   terms,
 }: ApprovalEmailInput) {
-  const bonuses = parseBonuses(deal);
   const greeting = agentName ? `Hi ${agentName},` : "Hi,";
+  const capMissingCategories = missingEmailCategories(
+    EMAIL_CAP_CATEGORIES,
+    terms.caps,
+    "category",
+  );
+  const deductionMissingCategories = missingEmailCategories(
+    EMAIL_DEDUCTION_TYPES,
+    terms.deductions,
+    "type",
+  );
+  const capConfirmations = getCapConfirmationQuestions(terms.caps);
+  const deductionConfirmations = getDeductionConfirmationQuestions(
+    terms.deductions,
+  );
+  const conditionalConfirmations = getConditionalConfirmationQuestions(
+    terms.conditionals,
+  );
 
   return [
-    `Subject: Approval requested: ${artistName} deal inputs`,
+    `Subject: Approval requested: ${artistName} deal terms`,
     "",
     greeting,
     "",
-    `Before show night, I want to confirm the payout-impacting deal inputs for ${artistName} at ${venueName} on ${showDate}.`,
+    `Before show night, I want to confirm the payout-impacting deal terms for ${artistName} at ${venueName} on ${showDate}.`,
     "",
-    "Base deal:",
+    "Core deal:",
     `- Deal: ${deal.dealType === "vs" ? `${formatMoney(deal.guaranteeAmount)} vs ` : ""}${formatPercentage(deal)} of ${deal.percentageBasis ?? "net"}`,
-    bonuses.length > 0 ? `- Existing bonuses: ${formatBonuses(bonuses)}` : null,
     "",
-    "Deal inputs for approval:",
-    ...terms.caps.map((cap) => `- Cap & overage: ${formatCap(cap)}`),
-    ...terms.deductions.map(
-      (deduction) => `- Deduction/recoup: ${formatDeduction(deduction)}`,
+    "Caps & overage:",
+    ...sectionLines(
+      terms.caps.map(formatEmailCap),
+      capMissingCategories,
+      capConfirmations,
+      "No cap category listed for",
     ),
-    ...terms.conditionals.map(
-      (conditional) => `- Conditional: ${formatConditional(conditional)}`,
+    "",
+    "Deductions / recoups:",
+    ...sectionLines(
+      terms.deductions.map(formatEmailDeduction),
+      deductionMissingCategories,
+      deductionConfirmations,
+      "No deduction / recoup listed for",
     ),
-    terms.otherTerms ? `- Other: ${terms.otherTerms}` : null,
+    "",
+    "Conditionals:",
+    ...sectionLines(
+      terms.conditionals.map(formatEmailConditional),
+      [],
+      conditionalConfirmations,
+      null,
+    ),
+    "",
+    "Other notes:",
+    terms.otherTerms ? `- ${terms.otherTerms}` : "- No other notes listed",
     "",
     "Please confirm these inputs or reply with corrections before settlement.",
     "",
@@ -465,14 +519,149 @@ export function buildApprovalEmail({
     .join("\n");
 }
 
+function sectionLines(
+  listed: string[],
+  missingCategories: string[],
+  confirmations: string[],
+  missingCategoryLabel: string | null = "No category listed for",
+) {
+  return [
+    ...(listed.length > 0 ? listed : ["- No terms listed"]),
+    missingCategoryLabel
+      ? missingCategories.length > 0
+        ? `- **${missingCategoryLabel.toUpperCase()}: ${missingCategories.join(", ")}**`
+        : "- All standard categories are listed"
+      : null,
+    confirmations.length > 0 ? "- **NEEDS CONFIRMATION:**" : null,
+    ...confirmations.map((question) => `  - ${question}`),
+  ].filter((line): line is string => line != null);
+}
+
+function formatEmailCap(cap: CapTerm) {
+  const category = capLabel(cap);
+  const amount = cap.amount != null ? formatMoney(cap.amount) : "amount not listed";
+  return `- ${category} cap: ${amount}; ${formatEmailCapOverage(cap)}`;
+}
+
+function formatEmailCapOverage(cap: CapTerm) {
+  if (!cap.overageTreatment) return "who pays costs above the cap is not confirmed";
+  if (cap.overageTreatment === "shared") {
+    return cap.sharedPercentage != null
+      ? `costs above the cap are shared ${cap.sharedPercentage}%`
+      : "costs above the cap are shared, but the percentage is not confirmed";
+  }
+  return `costs above the cap: ${labelize(cap.overageTreatment).toLowerCase()}`;
+}
+
+function formatEmailDeduction(deduction: DeductionTerm) {
+  const amount =
+    deduction.amount != null ? formatMoney(deduction.amount) : "amount not listed";
+  const capPlacement = deduction.capTreatment
+    ? labelize(deduction.capTreatment).toLowerCase()
+    : "cap placement not confirmed";
+  const basis = deduction.deductionBasis
+    ? labelize(deduction.deductionBasis).toLowerCase()
+    : "deduction point not confirmed";
+  return `- ${deductionLabel(deduction)}: ${amount}; ${capPlacement}; deducted from ${basis}`;
+}
+
+function formatEmailConditional(conditional: ConditionalTerm) {
+  const trigger = conditional.trigger
+    ? `trigger ${labelize(conditional.trigger).toLowerCase()}`
+    : "trigger not confirmed";
+  const payout = conditional.payoutEffectType
+    ? labelize(conditional.payoutEffectType).toLowerCase()
+    : "payout effect not confirmed";
+  const payoutValue =
+    conditional.payoutEffectValue != null
+      ? ` ${conditional.payoutEffectValue}`
+      : "";
+  return `- ${conditionalLabel(conditional)}: ${trigger}; payout ${payout}${payoutValue}`;
+}
+
+function getCapConfirmationQuestions(caps: CapTerm[]) {
+  return caps.flatMap((cap) => {
+    const label = capLabel(cap);
+    if (!cap.overageTreatment) {
+      return [`For ${label}, who pays costs above the cap?`];
+    }
+    if (cap.overageTreatment === "shared" && cap.sharedPercentage == null) {
+      return [`For ${label}, what percentage is shared above the cap?`];
+    }
+    return [];
+  });
+}
+
+function getDeductionConfirmationQuestions(deductions: DeductionTerm[]) {
+  return deductions.flatMap((deduction) => {
+    const label = deductionLabel(deduction);
+    return [
+      !deduction.capTreatment
+        ? `For ${label}, is it inside the cap, outside the cap, or not applicable?`
+        : null,
+      !deduction.deductionBasis
+        ? `For ${label}, should it be deducted from gross, net, artist share, or venue share?`
+        : null,
+    ].filter((question): question is string => question != null);
+  });
+}
+
+function getConditionalConfirmationQuestions(conditionals: ConditionalTerm[]) {
+  return conditionals.flatMap((conditional) => {
+    const label = conditionalLabel(conditional);
+    return [
+      !conditional.trigger ? `For ${label}, what triggers the payout?` : null,
+      !conditional.payoutEffectType
+        ? `For ${label}, how does it affect payout?`
+        : null,
+      conditional.payoutEffectValue == null
+        ? `For ${label}, what is the payout value?`
+        : null,
+    ].filter((question): question is string => question != null);
+  });
+}
+
+function missingEmailCategories<T extends { value: string; label: string }>(
+  options: T[],
+  items: unknown[],
+  key: "category" | "type",
+) {
+  const saved = new Set(
+    items
+      .map((item) => {
+        if (!item || typeof item !== "object") return null;
+        const value = (item as Record<string, unknown>)[key];
+        return typeof value === "string" ? value : null;
+      })
+      .filter(Boolean),
+  );
+  return options
+    .filter((option) => !saved.has(option.value))
+    .map((option) => option.label);
+}
+
+function capLabel(cap: CapTerm) {
+  return cap.category === "other"
+    ? cap.categoryOther || "Other"
+    : labelize(cap.category) || "Unlisted";
+}
+
+function deductionLabel(deduction: DeductionTerm) {
+  return deduction.type === "other"
+    ? deduction.typeOther || "Other"
+    : labelize(deduction.type) || "Unlisted";
+}
+
+function conditionalLabel(conditional: ConditionalTerm) {
+  return conditional.type === "other"
+    ? conditional.typeOther || "Other"
+    : labelize(conditional.type) || "Unlisted";
+}
+
 function formatPercentage(deal: Deal) {
   return deal.percentage != null
     ? `${Math.round(deal.percentage * 100)}%`
     : "the agreed percentage";
-}
-
-function formatBonuses(bonuses: Bonus[]) {
-  return bonuses.map((bonus) => bonus.label).join("; ");
 }
 
 function withDerivedTerms(deal: Deal | null, terms: SettlementTerms) {
@@ -501,10 +690,9 @@ function withDerivedTerms(deal: Deal | null, terms: SettlementTerms) {
     });
   }
 
-  const conditionals =
-    terms.conditionals.length > 0
-      ? terms.conditionals
-      : parseBonuses(deal).map(bonusToConditional);
+  const conditionals = terms.conditionalsReviewed
+    ? terms.conditionals
+    : parseBonuses(deal).map(bonusToConditional);
 
   return {
     ...terms,

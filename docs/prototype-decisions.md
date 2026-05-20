@@ -2,7 +2,7 @@
 
 ## Product Direction
 
-The prototype is now **Deal Inputs Approval** for existing Vs and % Net deals. It does not settle the show. It lets Mariana model the negotiated payout inputs, send them for agent approval, and lock the approved version before settlement night.
+The prototype is now **Deal Terms Approval** for existing Vs and % Net deals. It does not settle the show. It lets Mariana model the negotiated payout inputs, send them for agent approval, and lock the approved version before settlement night.
 
 ## Product Decisions
 
@@ -12,15 +12,15 @@ Vs and % Net deals carry the most settlement ambiguity because guarantees, perce
 
 Flat, % Gross, and Door deals stay out of scope.
 
-### Deal Inputs naming
+### Deal Terms naming
 
-The UI uses **Deal Inputs** everywhere. The goal is to make the model feel like editable structured deal data, not a separate interpretation layer.
+The UI uses **Deal Terms** everywhere. The goal is to make the model feel like editable structured deal data, not a separate interpretation layer.
 
 The show detail page stays read-only and scannable:
 
-- base deal input summary
+- base deal term summary
 - Missing inputs / Requires approval / Approved status
-- prominent Review deal inputs action
+- prominent Review deal terms action
 
 The review page is where Mariana edits:
 
@@ -42,7 +42,9 @@ Treatment, trigger, and payout details are optional for the prototype. They can 
 
 Before sending the approval email, the preview warns Mariana about standard categories with no saved input and saved cards that still have missing interpretation fields. This catches possible omissions without forcing every category to be modeled as mandatory.
 
-The Deal Inputs page also shows Missing input warning badges on optional sections with no saved input, so omissions are visible before Mariana reaches the email step.
+The generated email also mirrors the Deal Terms sections. Within Caps & Overage, Deductions / Recoups, and Conditionals, it lists the saved terms, calls out standard categories not listed, and translates incomplete fields into plain-language confirmation questions for the agent.
+
+The Deal Terms page also shows Missing input warning badges on optional sections with no saved input, so omissions are visible before Mariana reaches the email step. Caps & Overage and Deductions / Recoups additionally list which standard categories are not yet represented in the section. Conditionals do not show missing-category warnings because many deals legitimately have no conditional payout rules.
 
 ### Approval locks the model
 
@@ -91,7 +93,7 @@ Caps and overage are intentionally merged. The cap amount and the rule for what 
 
 Existing `bonuses_json` is seeded into Conditional cards because bonuses, walkouts, thresholds, and ratchets are all conditional payout effects in the new model.
 
-Existing `deal_notes_freetext` is seeded into Other and saved back from the Other textarea. This keeps Mariana's original negotiated prose visible in the editable Deal Inputs flow.
+Existing `deal_notes_freetext` is seeded into Other and saved back from the Other textarea. This keeps Mariana's original negotiated prose visible in the editable Deal Terms flow.
 
 ## Scoped Out
 
@@ -105,4 +107,4 @@ Existing `deal_notes_freetext` is seeded into Other and saved back from the Othe
 
 ## Final MVP Summary
 
-Mariana reviews structured Deal Inputs, adds payout-impacting objects through modals, sends the canonical summary to the agent, and locks the approved version. Missing core inputs block approval readiness. Missing optional interpretation fields create warnings before send, but do not block the email because the agent may be the person who clarifies them. Approved inputs require unlock before editing.
+Mariana reviews structured Deal Terms, adds payout-impacting objects through modals, sends the canonical summary to the agent, and locks the approved version. Missing core inputs block approval readiness. Missing optional interpretation fields create warnings before send, but do not block the email because the agent may be the person who clarifies them. Approved inputs require unlock before editing.

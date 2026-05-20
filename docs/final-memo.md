@@ -1,4 +1,4 @@
-# Greenroom Deal Inputs Approval Memo
+# Greenroom Deal Terms Approval Memo
 
 ## Context & Problem
 
@@ -16,7 +16,7 @@ To decide where to focus, I inspected deal fields, free-text notes, `recoups_jso
 | Cap-exceeding cases with treatment clearly stated in notes | 5 / 215 |
 | Agreed recoup shows with no explicit treatment in deal prose | 36 / 36 |
 
-This points to a narrower product bet: before Greenroom can calculate complex settlements in-app, it needs a structured and approved version of the payout-impacting deal inputs. I focused on **Deal Inputs Approval for Vs / % Net deals** because this is the largest complex unsupported segment and the place where missing treatment logic most clearly creates settlement friction.
+This points to a narrower product bet: before Greenroom can calculate complex settlements in-app, it needs a structured and approved version of the payout-impacting deal terms. I focused on **Deal Terms Approval for Vs / % Net deals** because this is the largest complex unsupported segment and the place where missing treatment logic most clearly creates settlement friction.
 
 Product thesis:
 
@@ -26,20 +26,20 @@ This is the right slice because it is upstream of calculation. Greenroom cannot 
 
 ## Objective & Metrics
 
-Reduce preventable settlement friction in Vs / % Net deals by making payout-impacting deal inputs explicit, structured, and agent-approved before settlement.
+Reduce preventable settlement friction in Vs / % Net deals by making payout-impacting deal terms explicit, structured, and agent-approved before settlement.
 
 | Type | Metric |
 |---|---|
-| Leading adoption | % of Vs / % Net deals with approved Deal Inputs before show day |
-| Leading quality | % of approved Deal Inputs with no missing treatment fields |
+| Leading adoption | % of Vs / % Net deals with approved Deal Terms before show day |
+| Leading quality | % of approved Deal Terms with no missing treatment fields |
 | Lagging outcome | Recoup, overage, or deal-term challenge rate after settlement |
-| Guardrail | Median time to complete Deal Inputs |
+| Guardrail | Median time to complete Deal Terms |
 
 ## Why This Slice, Not Others
 
 | Slice | Why valuable | Why not first |
 |---|---|---|
-| Deal Inputs Approval | Captures the rules before settlement and directly addresses missing treatment logic | Chosen first |
+| Deal Terms Approval | Captures the rules before settlement and directly addresses missing treatment logic | Chosen first |
 | Recoup / overage workflow | Tied to 17 / 18 confirmed friction cases | Too narrow alone; recoups and overages need approved deal context |
 | Expense readiness | Calculation depends on complete, categorized expenses | Comes next after the rules are defined |
 | 2am calculation walkthrough | Moves Greenroom toward in-app settlement calculation | Too fragile until deal rules and expense inputs are ready |
@@ -53,8 +53,8 @@ Reduce preventable settlement friction in Vs / % Net deals by making payout-impa
 ### In Scope
 
 - Existing seeded Vs and % Net deals.
-- Read-only Deal Inputs status on the show detail page.
-- Editable Deal Inputs review page with Core, Caps & Overage, Deductions / Recoups, Conditionals, and Other notes.
+- Read-only Deal Terms status on the show detail page.
+- Editable Deal Terms review page with Core, Caps & Overage, Deductions / Recoups, Conditionals, and Other notes.
 - Missing-input badges and pre-send warnings.
 - Editable approval email preview with simulated send and simulated agent confirmation.
 - Approved-state lock; editing or unlocking resets the deal to Requires approval.
@@ -68,11 +68,11 @@ Reduce preventable settlement friction in Vs / % Net deals by making payout-impa
 - AI extraction from notes or emails.
 - Full audit trail, dispute workflow, PDF export, and normalized settlement-term tables.
 
-These were cut to prove one core bet first: whether structured, approved deal inputs are the right foundation before expanding into calculation, collaboration, export, or dispute handling.
+These were cut to prove one core bet first: whether structured, approved deal terms are the right foundation before expanding into calculation, collaboration, export, or dispute handling.
 
 ## User Flow
 
-Mariana opens an existing Vs / % Net show and sees whether the deal inputs are **Missing inputs**, **Requires approval**, or **Approved**. From the show detail page, she clicks **Review deal inputs** and edits the settlement-critical inputs: base economics, cap and overage rules, deductions / recoups, conditionals, and other deal notes seeded from the original free text.
+Mariana opens an existing Vs / % Net show and sees whether the deal terms are **Missing inputs**, **Requires approval**, or **Approved**. From the show detail page, she clicks **Review deal terms** and edits the settlement-critical inputs: base economics, cap and overage rules, deductions / recoups, conditionals, and other deal notes seeded from the original free text.
 
 Greenroom warns Mariana when optional sections are empty or saved cards have missing interpretation fields. Core missing inputs block approval readiness; optional treatment gaps warn but do not block sending, because the approval email may be the moment Mariana asks the agent to clarify them.
 
@@ -105,8 +105,8 @@ Once core inputs are complete, Mariana opens an editable approval email. Sending
 
 | Stage | Method | Success measure |
 |---|---|---|
-| 1. Usability test with Mariana | Run 10 historical Vs / % Net deals through Deal Inputs Approval: clean deals, trust-risk deals, and confirmed-friction deals | Mariana can model most deals without help; median completion time is acceptable; hesitation points are about real ambiguity, not UI confusion |
-| 2. Historical preventability audit | Compare modeled Deal Inputs against original notes, emails, `recoups_json`, `bonuses_json`, settlement notes, and known outcomes | Most friction-driving terms are structurally captured or surfaced as missing before approval |
+| 1. Usability test with Mariana | Run 10 historical Vs / % Net deals through Deal Terms Approval: clean deals, trust-risk deals, and confirmed-friction deals | Mariana can model most deals without help; median completion time is acceptable; hesitation points are about real ambiguity, not UI confusion |
+| 2. Historical preventability audit | Compare modeled Deal Terms against original notes, emails, `recoups_json`, `bonuses_json`, settlement notes, and known outcomes | Most friction-driving terms are structurally captured or surfaced as missing before approval |
 | 3. Production outcome tracking | Track Vs / % Net deals after release | Leading: % approved before show day. Quality: % approved with no missing treatment fields. Lagging: recoup, overage, or deal-term challenge rate after settlement. Guardrail: median completion time |
 
 ## What I Would Ship Next
@@ -117,10 +117,10 @@ The next step should be judged by one question:
 
 | Priority | Next step | Why |
 |---:|---|---|
-| 1 | Settlement Input Readiness | Deal Inputs define the rules; Input Readiness ensures actual expenses, recoups, and cap categories are complete and mapped before settlement |
-| 2 | 2am Calculation Walkthrough | Applies approved Deal Inputs to gross, fees, expenses, caps, recoups, and conditionals to produce an explainable artist payout |
+| 1 | Settlement Input Readiness | Deal Terms define the rules; Input Readiness ensures actual expenses, recoups, and cap categories are complete and mapped before settlement |
+| 2 | 2am Calculation Walkthrough | Applies approved Deal Terms to gross, fees, expenses, caps, recoups, and conditionals to produce an explainable artist payout |
 | 3 | Post-show Agent / TM Summary | Shares the calculated settlement result and assumptions in a readable format |
 | 4 | Audit Trail | Protects trust once terms, expenses, and calculations are edited over time |
 | 5 | Dispute Resolution | Handles exceptions after trust breaks |
 
-The immediate next step is **Settlement Input Readiness** because calculation has two dependencies: approved rules and complete inputs. Deal Inputs Approval solves the first; expense and recoup readiness solves the second. Once both are in place, Greenroom can credibly calculate real Vs / % Net settlements in-app.
+The immediate next step is **Settlement Input Readiness** because calculation has two dependencies: approved rules and complete inputs. Deal Terms Approval solves the first; expense and recoup readiness solves the second. Once both are in place, Greenroom can credibly calculate real Vs / % Net settlements in-app.

@@ -28,6 +28,7 @@ export async function saveDealInputs(formData: FormData) {
     approvedByName: null,
     approvedByEmail: null,
     approvalEvents: existingTerms?.approvalEvents ?? [],
+    conditionalsReviewed: true,
     caps: parseJsonField<CapTerm[]>(formData.get("capsJson"), []),
     deductions: parseJsonField<DeductionTerm[]>(
       formData.get("deductionsJson"),
@@ -50,6 +51,7 @@ export async function saveDealInputs(formData: FormData) {
         caps: baseTerms.caps,
         deductions: baseTerms.deductions,
         conditionals: baseTerms.conditionals,
+        conditionalsReviewed: true,
         otherTerms: baseTerms.otherTerms,
       }
     : baseTerms;

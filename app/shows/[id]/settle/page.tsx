@@ -427,7 +427,7 @@ function UnsupportedDeal({
             <CardTitle>What the system has</CardTitle>
             <CardDescription>
               The inputs Mariana would pull together to settle this show.
-              They&apos;re here — but disconnected from the deal inputs.
+              They&apos;re here — but disconnected from the deal terms.
             </CardDescription>
           </div>
         </CardHeader>

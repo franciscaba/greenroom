@@ -20,11 +20,11 @@ Reduce preventable settlement friction caused by unclear deal terms, especially 
 
 | Type | Metric | Why it matters |
 |---|---|---|
-| Leading adoption | % of Vs / % Net deals with approved Deal Inputs before show day | Measures whether the workflow is adopted before settlement pressure |
+| Leading adoption | % of Vs / % Net deals with approved Deal Terms before show day | Measures whether the workflow is adopted before settlement pressure |
 | Leading quality | % of approved Vs / % Net deals with no missing treatment fields | Measures whether approval actually improves structure, not just procedural sign-off |
 | Lagging outcome | Recoup, overage, or deal-term challenge rate after settlement | Measures whether the feature reduces the clearest settlement friction |
 | Secondary lagging | % of settlements requiring reissue, concession, or post-show clarification | Captures trust failures that may not appear as formal disputes |
-| Guardrail | Median time to approve Deal Inputs | Ensures the workflow does not add too much burden for Mariana |
+| Guardrail | Median time to approve Deal Terms | Ensures the workflow does not add too much burden for Mariana |
 
 ## Slice Comparison
 
@@ -89,9 +89,9 @@ The comparison above is why I did not start with the calculator, expense readine
 
 ## Solution Definition
 
-The prototype turns the existing show workflow into a Deal Inputs model for existing Vs and % Net deals.
+The prototype turns the existing show workflow into a Deal Terms model for existing Vs and % Net deals.
 
-On the show detail page, Mariana sees a read-only Deal Inputs summary and status. On the review page, she can edit a structured model with core economics, Caps & Overage, deductions / recoups, conditionals, and other notes. The right side of the page shows an Approval Snapshot with `not sent`, `sent`, or `approved`.
+On the show detail page, Mariana sees a read-only Deal Terms summary and status. On the review page, she can edit a structured model with core economics, Caps & Overage, deductions / recoups, conditionals, and other notes. The right side of the page shows an Approval Snapshot with `not sent`, `sent`, or `approved`.
 
 The prototype preserves existing Greenroom data instead of replacing it:
 
@@ -114,13 +114,13 @@ To reduce omissions, empty optional sections show `Missing input` badges. Before
 
 Core missing inputs block approval readiness. Optional treatment gaps create warnings but do not block sending, because the approval email may be the moment Mariana asks the agent to clarify them.
 
-The approval flow is intentionally lightweight. Mariana opens an editable email draft generated from the modeled Deal Inputs, sends it, and the prototype simulates agent confirmation. Once approved, the deal locks. Unlocking it moves the deal back to Requires approval.
+The approval flow is intentionally lightweight. Mariana opens an editable email draft generated from the modeled Deal Terms, sends it, and the prototype simulates agent confirmation. Once approved, the deal locks. Unlocking it moves the deal back to Requires approval.
 
 ## User Flow
 
 1. Mariana opens a show.
-2. The show detail page shows whether Deal Inputs are Missing inputs, Requires approval, or Approved.
-3. Mariana clicks Review deal inputs.
+2. The show detail page shows whether Deal Terms are Missing inputs, Requires approval, or Approved.
+3. Mariana clicks Review deal terms.
 4. She reviews and edits core economics: deal type, guarantee, percentage, and basis.
 5. She adds or edits cards for Caps & Overage, deductions / recoups, and conditionals.
 6. Empty optional sections show Missing input badges.
@@ -153,7 +153,7 @@ The approval flow is intentionally lightweight. Mariana opens an editable email 
 ## In Scope
 
 - Existing Vs and % Net deals.
-- Editable Deal Inputs model for core fields and payout-impacting objects.
+- Editable Deal Terms model for core fields and payout-impacting objects.
 - Caps & Overage, deductions / recoups, conditionals, and other notes.
 - Data preservation from existing caps, bonuses, and free-text notes.
 - Missing input badges and pre-send omission warnings.
@@ -192,9 +192,9 @@ The approval flow is intentionally lightweight. Mariana opens an editable email 
 
 | Stage | What we validate | Method | Success measure |
 |---|---|---|---|
-| 1. Usability test with Mariana | Can Mariana model historical Vs / % Net deals accurately and quickly? | Run 10 historical deals through the Deal Inputs flow: clean deals, trust-risk deals, and confirmed-friction deals. | She can complete most deals without help; median completion time is acceptable; hesitation points reveal true deal ambiguity, not UI confusion. |
-| 2. Historical preventability audit | Would the new model have captured the terms that later mattered? | Compare modeled Deal Inputs against original deal notes, emails, `recoups_json`, `bonuses_json`, settlement notes, and known outcomes. | Most friction-driving terms are either captured structurally or surfaced as missing before approval. |
-| 3. Production outcome tracking | Does the feature reduce preventable settlement friction? | Track Vs / % Net deals after release. | Leading adoption: % approved before show day. Leading quality: % approved with no missing treatment fields. Lagging: recoup, overage, or deal-term challenge rate after settlement. Guardrail: median time to complete Deal Inputs. |
+| 1. Usability test with Mariana | Can Mariana model historical Vs / % Net deals accurately and quickly? | Run 10 historical deals through the Deal Terms flow: clean deals, trust-risk deals, and confirmed-friction deals. | She can complete most deals without help; median completion time is acceptable; hesitation points reveal true deal ambiguity, not UI confusion. |
+| 2. Historical preventability audit | Would the new model have captured the terms that later mattered? | Compare modeled Deal Terms against original deal notes, emails, `recoups_json`, `bonuses_json`, settlement notes, and known outcomes. | Most friction-driving terms are either captured structurally or surfaced as missing before approval. |
+| 3. Production outcome tracking | Does the feature reduce preventable settlement friction? | Track Vs / % Net deals after release. | Leading adoption: % approved before show day. Leading quality: % approved with no missing treatment fields. Lagging: recoup, overage, or deal-term challenge rate after settlement. Guardrail: median time to complete Deal Terms. |
 
 ## What I Would Ship Next
 

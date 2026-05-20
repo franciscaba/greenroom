@@ -86,7 +86,7 @@ export function DealTermsPanel({
     <Card accent={accent} className={className}>
       <CardHeader>
         <div>
-          <CardTitle>Deal Inputs</CardTitle>
+          <CardTitle>Deal Terms</CardTitle>
           <CardDescription>
             {isSummary
               ? isApproved
@@ -212,7 +212,7 @@ export function DealTermsPanel({
                   <Link href={`/shows/${showId}/risk-review`} className="shrink-0">
                     <Button variant={isApproved ? "secondary" : "danger"} size="lg">
                       <ClipboardCheck className="h-4 w-4" />
-                      Review deal inputs
+                      Review deal terms
                     </Button>
                   </Link>
                 )}
@@ -224,7 +224,7 @@ export function DealTermsPanel({
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div>
                     <div className="eyebrow text-[10px] text-ink-500">
-                      Deal inputs
+                      Deal terms
                     </div>
                     <p className="mt-1 text-[12px] leading-relaxed text-ink-500">
                       Missing means Mariana still needs to review or save the
@@ -252,7 +252,7 @@ export function DealTermsPanel({
                   <Link href={`/shows/${showId}/risk-review`}>
                     <Button variant="brand" size="sm">
                       <ClipboardCheck className="h-3.5 w-3.5" />
-                      Review deal inputs
+                      Review deal terms
                     </Button>
                   </Link>
                 </div>

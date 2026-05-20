@@ -45,7 +45,7 @@ export default async function RiskReviewPage({
           className="font-display text-[48px] font-medium leading-[1.05] text-ink-900"
           style={{ letterSpacing: "-0.02em", fontOpticalSizing: "auto" }}
         >
-          Deal Inputs
+          Deal Terms
         </h1>
         <div className="mt-3 text-[14px] text-ink-400">
           {artist?.name} · {formatShowDateFull(show.date)}

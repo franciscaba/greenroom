@@ -65,11 +65,11 @@ export default function ContextPage() {
             /shows
           </Link>
           . You&apos;ll see ~540 shows across 24 months at The Crescent. Click
-          into any show to see its deal inputs, ticket sales, expenses, and
+          into any show to see its deal terms, ticket sales, expenses, and
           settlement.
         </Step>
         <Step n={2}>
-          Read the deal inputs on a show detail page. Notice the gap between
+          Read the deal terms on a show detail page. Notice the gap between
           the structured fields (guarantee, percentage, expense cap) and the
           free-text <em>deal notes</em> — the prose is what Mariana actually
           trusts.
